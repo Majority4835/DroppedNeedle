@@ -6,6 +6,7 @@ import { authStore } from '$lib/stores/authStore.svelte';
 import { providerUnavailableMessage } from '$lib/utils/serviceError';
 import { clearUserSessionState } from '$lib/utils/userSessionCleanup';
 import { loadPage } from '$lib/utils/fullPageLoad';
+import { checkProxySession } from './proxySession';
 import { createV3Client, type V3Client } from './v3/client';
 import {
 	ApiError,
@@ -159,6 +160,7 @@ export async function executeRequest<T>(
 			!timedOut &&
 			((cause instanceof DOMException && cause.name === 'AbortError') ||
 				requestSignal?.aborted === true);
+		if (!timedOut && !aborted) void checkProxySession();
 		throw new TransportError(
 			timedOut ? 'TRANSPORT_TIMEOUT' : aborted ? 'TRANSPORT_ABORTED' : 'TRANSPORT_NETWORK',
 			method,
@@ -213,7 +215,10 @@ function sendUpload<T>(url: string, body: FormData, opts: UploadOptions = {}): P
 			const empty = xhr.status === 204 || xhr.status === 205 || xhr.status === 304;
 			resolve(new Response(empty ? null : xhr.responseText, { status: xhr.status }));
 		};
-		xhr.onerror = () => fail('TRANSPORT_NETWORK');
+		xhr.onerror = () => {
+			void checkProxySession();
+			fail('TRANSPORT_NETWORK');
+		};
 		xhr.ontimeout = () => fail('TRANSPORT_TIMEOUT');
 		xhr.onabort = () => fail(stalled ? 'TRANSPORT_STALLED' : 'TRANSPORT_ABORTED');
 		if (signal?.aborted) return fail('TRANSPORT_ABORTED');

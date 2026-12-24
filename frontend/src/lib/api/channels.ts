@@ -1,4 +1,5 @@
 import { getApiUrl } from './api-utils';
+import { checkProxySession } from './proxySession';
 
 // Server channels other than request and response: event streams and
 // unload beacons. They live in the transport so the lint rule can keep
@@ -6,7 +7,9 @@ import { getApiUrl } from './api-utils';
 
 /** Opens a server-sent event stream for one API path. */
 export function openEventStream(path: string): EventSource {
-	return new EventSource(getApiUrl(path));
+	const stream = new EventSource(getApiUrl(path));
+	stream.addEventListener('error', () => void checkProxySession());
+	return stream;
 }
 
 /** Whether this browser can send an unload beacon. */

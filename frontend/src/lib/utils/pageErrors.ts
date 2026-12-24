@@ -34,13 +34,24 @@ const MODULE_RELOAD_DELAY_MS = 1_000;
  * lasts cannot loop.
  */
 export function reloadAfterFailedModuleLoad(): void {
+	reloadOnce();
+}
+
+/** Reloads the page unless it did so within the last minute; false when it will not. */
+export function reloadOnce(): boolean {
 	try {
 		const now = Date.now();
 		const last = Number(sessionStorage.getItem(MODULE_RELOAD_KEY) ?? 0);
-		if (now - last < MODULE_RELOAD_WINDOW_MS) return;
+		if (now - last < MODULE_RELOAD_WINDOW_MS) return false;
 		sessionStorage.setItem(MODULE_RELOAD_KEY, String(now));
 	} catch {
-		return;
+		return false;
 	}
-	setTimeout(() => location.reload(), MODULE_RELOAD_DELAY_MS);
+	setTimeout(reloadPage, MODULE_RELOAD_DELAY_MS);
+	return true;
+}
+
+/** Reloads the page now. */
+export function reloadPage(): void {
+	location.reload();
 }

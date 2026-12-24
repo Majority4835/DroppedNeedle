@@ -6,9 +6,8 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { LogOut, PanelLeft } from 'lucide-svelte';
+	import { LogOut, PanelLeft, ShieldCheck } from 'lucide-svelte';
 	import { part } from '$lib/ui/parts';
-	import SidebarAdmin from '$lib/shell/SidebarAdmin.svelte';
 	import SidebarServices from '$lib/shell/SidebarServices.svelte';
 	import { playerStore } from '$lib/features/player/state/player.svelte';
 	import { sidebarStore } from '$lib/stores/sidebar.svelte';
@@ -16,6 +15,7 @@
 	import NavIcon from './NavIcon.svelte';
 	import NavItemBadge from './NavItemBadge.svelte';
 	import {
+		adminAreaOf,
 		canSee,
 		navHref,
 		navItems,
@@ -41,7 +41,10 @@
 	const searchItems = $derived(inGroup('search'));
 	const browseItems = $derived(inGroup('browse'));
 	const requestItems = $derived(inGroup('requests'));
-	const adminItems = $derived(inGroup('admin'));
+	const admin = $derived(adminAreaOf(viewer));
+	const adminActive = $derived(admin.items.some(isActive));
+	// The badge that matters most stands for the area: the first with one.
+	const adminBadge = $derived(admin.items.find((item) => item.badge)?.badge);
 	const footerItems = $derived(inGroup('footer'));
 	const collapseLabel = $derived(sidebarStore.expanded ? 'Collapse sidebar' : 'Expand sidebar');
 
@@ -118,16 +121,27 @@
 				{/each}
 			{/if}
 
-			{#if adminItems.length > 0}
+			{#if admin.items.length > 0}
 				<div class="dn-rail__rule" aria-hidden="true"></div>
-				<!-- A trusted user has only Check albums and the Recycle Bin here. -->
-				<SidebarAdmin
-					items={adminItems}
-					label={viewer.isAdmin ? 'Admin' : 'Library care'}
-					{currentPath}
-					current={adminItems.some(isActive)}
-					{entry}
-				/>
+				<!-- Its pages are in a second menu beside them (AdminRail). -->
+				<li>
+					<a
+						href={navHref(admin.items[0], false)}
+						class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
+						class:menu-active={adminActive}
+						aria-current={adminActive ? 'true' : undefined}
+						aria-label={admin.label}
+						data-tip={admin.label}
+					>
+						<span class="relative flex h-5 w-5 shrink-0">
+							<ShieldCheck class="h-5 w-5" aria-hidden="true" />
+							{#if adminBadge}
+								<NavItemBadge badge={adminBadge} place="sidebar" updateAvailable={false} />
+							{/if}
+						</span>
+						<span class="is-drawer-close:hidden">{admin.label}</span>
+					</a>
+				</li>
 			{/if}
 		</ul>
 		<ul

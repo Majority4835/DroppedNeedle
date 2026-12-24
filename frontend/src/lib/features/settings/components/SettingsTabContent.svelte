@@ -2,6 +2,11 @@
 	import type { Component } from 'svelte';
 
 	import Button from '$lib/ui/Button.svelte';
+	import {
+		isFailedModuleLoad,
+		reloadAfterFailedModuleLoad,
+		reloadPage
+	} from '$lib/utils/pageErrors';
 	import { loadSettingsTab } from './settingsTabs';
 
 	interface Props {
@@ -14,6 +19,9 @@
 	let loadedTab = $state<string | null>(null);
 	let loadFailed = $state(false);
 	let loadAttempt = $state(0);
+	// The browser keeps a failed download for the life of the page, so asking
+	// again answers the same: only a reload fetches the section.
+	let needsReload = $state(false);
 
 	$effect(() => {
 		const requestedTab = tab;
@@ -33,8 +41,12 @@
 				ActiveTab = component;
 				loadedTab = requestedTab;
 			})
-			.catch(() => {
-				if (!cancelled && requestedAttempt === loadAttempt) loadFailed = true;
+			.catch((error: unknown) => {
+				if (cancelled || requestedAttempt !== loadAttempt) return;
+				loadFailed = true;
+				if (!isFailedModuleLoad(error)) return;
+				needsReload = true;
+				reloadAfterFailedModuleLoad();
 			});
 		return () => {
 			cancelled = true;
@@ -42,6 +54,7 @@
 	});
 
 	function retryLoad(): void {
+		if (needsReload) return reloadPage();
 		loadAttempt += 1;
 	}
 </script>

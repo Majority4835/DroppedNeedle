@@ -294,52 +294,43 @@ describe('+layout.svelte sidebar', () => {
 		expect(shellModuleState.playerImports).toBe(0);
 	});
 
-	it('keeps Library Management in a folded Admin sub menu, for an admin only', async () => {
+	it('has one Admin entry in the sidebar, for an admin only', async () => {
 		await page.viewport(1280, 800);
 		authStore.setUser(testUser('admin'));
 		const admin = await renderLayout();
-		const menu = page.getByRole('button', { name: 'Admin', exact: true });
-		await expect.element(menu).toHaveAttribute('aria-expanded', 'false');
+		await expect
+			.element(page.getByRole('link', { name: 'Admin', exact: true }))
+			.toHaveAttribute('href', '/library/management');
+		// Its pages wait in their own menu, which only shows beside them.
 		await expect
 			.element(page.getByRole('link', { name: 'Library Management' }))
 			.not.toBeInTheDocument();
-		await menu.click();
-		await expect.element(menu).toHaveAttribute('aria-expanded', 'true');
-		const link = page
-			.getByTestId('app-shell')
-			.getByRole('link', { name: 'Library Management', exact: true, includeHidden: true })
-			.first();
-		await expect.element(link).toBeInTheDocument();
-		await expect.element(link).toHaveAttribute('href', '/library/management');
-		await expect.element(link).toHaveAttribute('aria-label', 'Library Management');
-		await menu.click();
-		await expect.element(link).not.toBeInTheDocument();
 		admin.unmount();
 
 		authStore.setUser(testUser('user'));
 		await renderLayout();
-		await expect.element(page.getByText('Admin', { exact: true })).not.toBeInTheDocument();
 		await expect
-			.element(page.getByRole('link', { name: 'Library Management' }))
+			.element(page.getByRole('link', { name: /^(Admin|Library care)$/ }))
 			.not.toBeInTheDocument();
 	});
 
-	it('opens the Admin sub menu by itself on one of its pages', async () => {
+	it('shows the admin pages in a second menu beside each of them', async () => {
 		await page.viewport(1280, 800);
 		const prevPath = window.location.pathname;
 		onTestFinished(() => window.history.replaceState({}, '', prevPath));
-		window.history.replaceState({}, '', '/library/management');
-		routeState.pathname = '/library/management';
+		window.history.replaceState({}, '', '/library/review');
+		routeState.pathname = '/library/review';
 		authStore.setUser(testUser('admin'));
 		await renderLayout();
+		const menu = page.getByRole('navigation', { name: 'Admin', exact: true });
+		await expect.element(menu.getByRole('link', { name: 'Library Management' })).toBeVisible();
+		await expect.element(menu.getByRole('link', { name: 'Recycle Bin' })).toBeVisible();
 		await expect
-			.element(page.getByRole('link', { name: 'Library Management', exact: true }).first())
+			.element(menu.getByRole('link', { name: /Check albums/ }))
 			.toHaveAttribute('aria-current', 'page');
-		// It still folds there.
-		await page.getByRole('button', { name: 'Admin', exact: true }).click();
 		await expect
-			.element(page.getByRole('link', { name: 'Library Management', exact: true }))
-			.not.toBeInTheDocument();
+			.element(page.getByRole('link', { name: 'Admin', exact: true }))
+			.toHaveClass(/menu-active/);
 	});
 
 	it('lists a service in the sidebar only once it is set up', async () => {

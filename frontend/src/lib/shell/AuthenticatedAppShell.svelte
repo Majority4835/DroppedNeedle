@@ -74,6 +74,10 @@
 	import LibraryActivityStrip from '$lib/features/library-management/components/LibraryActivityStrip.svelte';
 	import TopBar from '$lib/shell/TopBar.svelte';
 	import SidebarNav from '$lib/shell/SidebarNav.svelte';
+	import AdminRail from '$lib/shell/AdminRail.svelte';
+	import ProxySessionWatch from '$lib/shell/ProxySessionWatch.svelte';
+	import { adminAreaOf } from '$lib/shell/navItems';
+	import { page } from '$app/state';
 	import BottomNav from '$lib/shell/BottomNav.svelte';
 	import { handlePlayerShortcut } from '$lib/shell/playerSession';
 
@@ -136,6 +140,12 @@
 		}
 	});
 	const viewer = $derived({ isAdmin: authStore.isAdmin, isCurator: authStore.isTrusted });
+	const admin = $derived(adminAreaOf(viewer));
+	const inAdminArea = $derived(
+		admin.items.some((item) =>
+			item.sidebar?.active?.(currentPath, page.url.searchParams.get('tab'))
+		)
+	);
 	// The account's theme, sidebar state, the site's CSS and the person's own, swapped when the account changes.
 	applyAppearance();
 	const saveSidebar = createSidebarSaver();
@@ -463,6 +473,7 @@
 {/if}
 
 <DegradedBanner />
+<ProxySessionWatch />
 <VersionOverlays bind:updateAvailable={versionUpdateAvailable} />
 
 <div class="drawer md:drawer-open" data-part={part('shell')}>
@@ -492,7 +503,13 @@
 			{#if framed}
 				{#key currentPath}<FritFrame />{/key}
 			{/if}
-			{@render children()}
+			<!-- One wrapper for every page, so entering the admin area never remounts one. -->
+			<div class="dn-page-area" class:dn-page-area--admin={inAdminArea}>
+				{#if inAdminArea}
+					<AdminRail items={admin.items} label={admin.label} {currentPath} />
+				{/if}
+				<div class="dn-page-body">{@render children()}</div>
+			</div>
 			{#if !isSettingsPane}<Footer />{/if}
 		</div>
 	</div>
@@ -554,6 +571,31 @@
 {/if}
 
 <style>
+	/* Outside the admin area the wrapper is not there for the layout. */
+	.dn-page-area,
+	.dn-page-body {
+		display: contents;
+	}
+	:global(.dn-page-body > *) {
+		min-width: 0;
+	}
+	.dn-page-area--admin {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+	}
+	.dn-page-area--admin > .dn-page-body {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+	}
+	@media (min-width: 1024px) {
+		.dn-page-area--admin {
+			flex-direction: row;
+		}
+	}
+
 	.dn-progress {
 		color: var(--dn-action);
 	}

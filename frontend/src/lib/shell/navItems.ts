@@ -262,6 +262,14 @@ export function canSee(item: NavItem, viewer: NavViewer): boolean {
 	return true;
 }
 
+export function adminAreaOf(viewer: NavViewer): { label: string; items: NavItem[] } {
+	return {
+		// A trusted user has only Check albums and the Recycle Bin here.
+		label: viewer.isAdmin ? 'Admin' : 'Library care',
+		items: navItems.filter((item) => item.sidebar?.group === 'admin' && canSee(item, viewer))
+	};
+}
+
 export function navHref(item: NavItem, updateAvailable: boolean): string {
 	const path = updateAvailable && item.updateHref ? item.updateHref : (item.href ?? '/');
 	return withBasePath(path);
