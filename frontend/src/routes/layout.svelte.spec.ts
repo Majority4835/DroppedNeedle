@@ -294,11 +294,17 @@ describe('+layout.svelte sidebar', () => {
 		expect(shellModuleState.playerImports).toBe(0);
 	});
 
-	it('shows the labelled admin section with Library Management to an admin only', async () => {
+	it('keeps Library Management in a folded Admin sub menu, for an admin only', async () => {
 		await page.viewport(1280, 800);
 		authStore.setUser(testUser('admin'));
 		const admin = await renderLayout();
-		await expect.element(page.getByText('Admin', { exact: true })).toBeInTheDocument();
+		const menu = page.getByRole('button', { name: 'Admin', exact: true });
+		await expect.element(menu).toHaveAttribute('aria-expanded', 'false');
+		await expect
+			.element(page.getByRole('link', { name: 'Library Management' }))
+			.not.toBeInTheDocument();
+		await menu.click();
+		await expect.element(menu).toHaveAttribute('aria-expanded', 'true');
 		const link = page
 			.getByTestId('app-shell')
 			.getByRole('link', { name: 'Library Management', exact: true, includeHidden: true })
@@ -306,6 +312,8 @@ describe('+layout.svelte sidebar', () => {
 		await expect.element(link).toBeInTheDocument();
 		await expect.element(link).toHaveAttribute('href', '/library/management');
 		await expect.element(link).toHaveAttribute('aria-label', 'Library Management');
+		await menu.click();
+		await expect.element(link).not.toBeInTheDocument();
 		admin.unmount();
 
 		authStore.setUser(testUser('user'));
@@ -313,6 +321,37 @@ describe('+layout.svelte sidebar', () => {
 		await expect.element(page.getByText('Admin', { exact: true })).not.toBeInTheDocument();
 		await expect
 			.element(page.getByRole('link', { name: 'Library Management' }))
+			.not.toBeInTheDocument();
+	});
+
+	it('opens the Admin sub menu by itself on one of its pages', async () => {
+		await page.viewport(1280, 800);
+		const prevPath = window.location.pathname;
+		onTestFinished(() => window.history.replaceState({}, '', prevPath));
+		window.history.replaceState({}, '', '/library/management');
+		routeState.pathname = '/library/management';
+		authStore.setUser(testUser('admin'));
+		await renderLayout();
+		await expect
+			.element(page.getByRole('link', { name: 'Library Management', exact: true }).first())
+			.toHaveAttribute('aria-current', 'page');
+		// It still folds there.
+		await page.getByRole('button', { name: 'Admin', exact: true }).click();
+		await expect
+			.element(page.getByRole('link', { name: 'Library Management', exact: true }))
+			.not.toBeInTheDocument();
+	});
+
+	it('lists a service in the sidebar only once it is set up', async () => {
+		await page.viewport(1280, 800);
+		integrationState.jellyfin = true;
+		authStore.setUser(testUser('admin'));
+		await renderLayout();
+		await expect
+			.element(page.getByRole('link', { name: 'Jellyfin', exact: true }))
+			.toBeInTheDocument();
+		await expect
+			.element(page.getByRole('link', { name: /Navidrome|Plex/ }))
 			.not.toBeInTheDocument();
 	});
 

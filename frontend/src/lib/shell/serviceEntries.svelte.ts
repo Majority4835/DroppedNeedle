@@ -16,8 +16,6 @@ export function useServiceEntries() {
 		get integrations() {
 			return integrations.current;
 		},
-		/** The person hid this service from the navigation. */
-		isHidden: (source: ServiceSource): boolean => hidden.includes(source),
 		/** Set up and not hidden: its page gets an entry. */
 		hasEntry: (source: ServiceSource): boolean =>
 			integrations.current[source] && !hidden.includes(source)

@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 	import { LogOut, PanelLeft } from 'lucide-svelte';
 	import { part } from '$lib/ui/parts';
+	import SidebarAdmin from '$lib/shell/SidebarAdmin.svelte';
 	import SidebarServices from '$lib/shell/SidebarServices.svelte';
 	import { playerStore } from '$lib/features/player/state/player.svelte';
 	import { sidebarStore } from '$lib/stores/sidebar.svelte';
@@ -44,6 +45,10 @@
 	const footerItems = $derived(inGroup('footer'));
 	const collapseLabel = $derived(sidebarStore.expanded ? 'Collapse sidebar' : 'Expand sidebar');
 
+	function isActive(item: NavItem): boolean {
+		return item.sidebar?.active?.(currentPath, page.url.searchParams.get('tab')) ?? false;
+	}
+
 	function footerLabel(item: NavItem): string {
 		return item.badge === 'update' && updateAvailable
 			? `${item.label} - update available`
@@ -52,7 +57,7 @@
 </script>
 
 {#snippet entry(item: NavItem)}
-	{@const active = item.sidebar?.active?.(currentPath, page.url.searchParams.get('tab')) ?? false}
+	{@const active = isActive(item)}
 	<li>
 		{#if item.href === undefined}
 			<button
@@ -115,15 +120,14 @@
 
 			{#if adminItems.length > 0}
 				<div class="dn-rail__rule" aria-hidden="true"></div>
-				<li class="menu-title is-drawer-close:hidden px-3 pb-1 pt-2">
-					<!-- A trusted user sees only Check albums here. -->
-					<span class="font-mono text-xs uppercase tracking-[0.16em] text-muted">
-						{viewer.isAdmin ? 'Admin' : 'Library'}
-					</span>
-				</li>
-				{#each adminItems as item (item.id)}
-					{@render entry(item)}
-				{/each}
+				<!-- A trusted user has only Check albums and the Recycle Bin here. -->
+				<SidebarAdmin
+					items={adminItems}
+					label={viewer.isAdmin ? 'Admin' : 'Library care'}
+					{currentPath}
+					current={adminItems.some(isActive)}
+					{entry}
+				/>
 			{/if}
 		</ul>
 		<ul
@@ -131,8 +135,7 @@
 			class:dn-rail__footer--player={playerStore.isPlayerVisible}
 		>
 			{#each footerItems as item (item.id)}
-				{@const active =
-					item.sidebar?.active?.(currentPath, page.url.searchParams.get('tab')) ?? false}
+				{@const active = isActive(item)}
 				{@const accessibleLabel = footerLabel(item)}
 				<li>
 					<a
