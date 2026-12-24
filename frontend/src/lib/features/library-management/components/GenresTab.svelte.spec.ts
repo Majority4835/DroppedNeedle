@@ -27,7 +27,8 @@ const testRoots: LibraryRootSettings[] = [
 		label: 'Music',
 		path: '/music',
 		policy: 'automatic',
-		rules: []
+		rules: [],
+		season: null
 	}
 ];
 

@@ -105,7 +105,8 @@ describe('LibraryRootPolicyEditor', () => {
 			path: '/music-christmas',
 			label: 'Christmas music',
 			policy: 'automatic' as const,
-			rules: []
+			rules: [],
+			season: null
 		};
 		const { rerender } = await render(LibraryRootPolicyEditor, {
 			props: { roots: [root], onchange }

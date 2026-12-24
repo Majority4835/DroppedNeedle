@@ -89,7 +89,8 @@
 				path,
 				label: name.charAt(0).toUpperCase() + name.slice(1),
 				policy: 'automatic',
-				rules: []
+				rules: [],
+				season: null
 			}
 		];
 	}

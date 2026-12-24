@@ -34,7 +34,8 @@ const testRoots: LibraryRootSettings[] = [
 		label: 'Music',
 		path: '/music',
 		policy: 'automatic',
-		rules: []
+		rules: [],
+		season: null
 	}
 ];
 
@@ -840,9 +841,17 @@ describe('RulesTab', () => {
 				label: 'Classical',
 				path: '/classical',
 				policy: 'automatic',
-				rules: []
+				rules: [],
+				season: null
 			},
-			{ id: 'root-archive', label: 'Archive', path: '/archive', policy: 'automatic', rules: [] }
+			{
+				id: 'root-archive',
+				label: 'Archive',
+				path: '/archive',
+				policy: 'automatic',
+				rules: [],
+				season: null
+			}
 		];
 		const settings = makeSettingsResponse();
 		const music = settings.root_assignments[0];
@@ -891,7 +900,8 @@ describe('RulesTab', () => {
 				label: 'Classical',
 				path: '/classical',
 				policy: 'automatic',
-				rules: []
+				rules: [],
+				season: null
 			}
 		];
 		const settings = makeSettingsResponse();

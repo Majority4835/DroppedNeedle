@@ -7,7 +7,9 @@ import { renderWithQuery } from '$lib/test/render';
 import HomeEmptyLibrary from './HomeEmptyLibrary.svelte';
 
 const library: RouteData<'GET /api/v3/settings/library'> = {
-	library_roots: [{ id: 'root-1', label: 'Music', path: '/music', policy: 'automatic', rules: [] }],
+	library_roots: [
+		{ id: 'root-1', label: 'Music', path: '/music', policy: 'automatic', rules: [], season: null }
+	],
 	winter: 'december_to_february',
 	staging_path: '',
 	naming_script: '',

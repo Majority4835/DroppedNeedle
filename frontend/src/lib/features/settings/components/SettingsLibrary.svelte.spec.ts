@@ -15,7 +15,14 @@ const LOADING = () => new Promise<never>(() => {});
 function library(overrides: Partial<Library> = {}): Library {
 	return {
 		library_roots: [
-			{ id: 'root-1', path: '/music/archive', label: 'Archive', policy: 'automatic', rules: [] }
+			{
+				id: 'root-1',
+				path: '/music/archive',
+				label: 'Archive',
+				policy: 'automatic',
+				rules: [],
+				season: null
+			}
 		],
 		staging_path: '/staging',
 		winter: 'december_to_february',
@@ -306,7 +313,14 @@ describe('Settings > Library', () => {
 			'POST /api/v3/settings/library/restore-roots': library({
 				policy_revision: 'policy-2',
 				library_roots: [
-					{ id: 'root-old', path: '/music', label: 'Music', policy: 'automatic', rules: [] }
+					{
+						id: 'root-old',
+						path: '/music',
+						label: 'Music',
+						policy: 'automatic',
+						rules: [],
+						season: null
+					}
 				]
 			})
 		});
