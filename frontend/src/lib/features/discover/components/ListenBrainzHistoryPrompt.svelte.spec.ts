@@ -30,7 +30,8 @@ const integrations = (listenbrainz: boolean): IntegrationStatus => ({
 	navidrome: false,
 	plex: false,
 	youtube: false,
-	youtube_api: false
+	youtube_api: false,
+	youtube_download: false
 });
 
 const linked = { connections: [{ service: 'listenbrainz', enabled: true, username: 'ada' }] };

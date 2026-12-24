@@ -75,7 +75,8 @@ const integrations = (lastfm: boolean, listenbrainz = true): IntegrationStatus =
 	navidrome: false,
 	plex: false,
 	youtube: false,
-	youtube_api: false
+	youtube_api: false,
+	youtube_download: false
 });
 
 // The history row's body is drawn when it opens; forgetting is folded in it.

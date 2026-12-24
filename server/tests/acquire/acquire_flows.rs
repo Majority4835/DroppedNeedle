@@ -161,6 +161,7 @@ async fn seed_request_with_release(
         track_title: None,
         duration_seconds: None,
         track_release_group_mbid: None,
+        youtube_video_id: None,
         user_id: Some("user-1".to_owned()),
         origin: DispatchOrigin::User,
         requested_by_name: None,
@@ -1097,6 +1098,7 @@ async fn upgrade_sweep_gates_cap_and_active() {
             release_mbid: None,
             wanted: Vec::new(),
             planned_album: None,
+            youtube_video_id: None,
             idempotency_key: None,
         })
         .await
@@ -1384,6 +1386,7 @@ async fn follow_downloads_wait_and_start_by_themselves() {
             track_title: None,
             duration_seconds: None,
             track_release_group_mbid: None,
+            youtube_video_id: None,
             user_id: Some("user-2".to_owned()),
             origin: DispatchOrigin::User,
             requested_by_name: None,
@@ -1488,6 +1491,7 @@ async fn follow_downloads_wait_and_start_by_themselves() {
             track_title: None,
             duration_seconds: None,
             track_release_group_mbid: None,
+            youtube_video_id: None,
             user_id: Some("user-3".to_owned()),
             origin: DispatchOrigin::User,
             requested_by_name: None,

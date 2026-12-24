@@ -141,6 +141,7 @@ fn fresh_record(
         track_title: None,
         duration_seconds: None,
         track_release_group_mbid: None,
+        youtube_video_id: None,
         user_id: Some(principal.user_id().to_owned()),
         origin,
         requested_by_name: Some(principal.username_display().to_owned()),
@@ -198,6 +199,7 @@ fn stored_dispatch(
         release_mbid: record.release_mbid.clone(),
         wanted: Vec::new(),
         planned_album: None,
+        youtube_video_id: record.youtube_video_id.clone(),
         // Owner + key + origin + generation: repeating the same decision
         // (double approval, crash before the task link lands) answers the
         // original task; any intervening write bumps the generation and

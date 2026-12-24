@@ -114,7 +114,8 @@ it('keeps two quick scrobble changes from two sections, and one made in another 
 			navidrome: false,
 			plex: false,
 			youtube: false,
-			youtube_api: false
+			youtube_api: false,
+			youtube_download: false
 		},
 		'GET /api/v3/me/listening-history': {
 			state: null,

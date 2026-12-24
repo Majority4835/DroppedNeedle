@@ -451,6 +451,7 @@ impl RequestsService {
             release_mbid,
             wanted,
             planned_album,
+            youtube_video_id: None,
             // No stable per-decision key exists (a mark outlives its task,
             // so a key would pin re-acquires to the old task); the busy
             // check above owns double-submit dedup.

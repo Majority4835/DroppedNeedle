@@ -649,6 +649,7 @@ impl RequestsService {
         if let Some(release) = body.release_mbid.as_deref() {
             validate_mbid(release)?;
         }
+        body.check_video(|| self.readiness.sources.now().takes_youtube())?;
         let artist_name = meaningful_name(Some(body.artist_name.as_str()))
             .unwrap_or_else(|| "Unknown".to_owned());
         let track_title = meaningful_name(Some(body.track_title.as_str())).ok_or_else(|| {
@@ -691,6 +692,7 @@ impl RequestsService {
             track_title: Some(track_title),
             duration_seconds: body.duration_seconds,
             track_release_group_mbid: body.release_group_mbid.clone(),
+            youtube_video_id: body.youtube_video_id.clone(),
             ..fresh_record(
                 RequestKind::Track,
                 mbid.to_lowercase(),

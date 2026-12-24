@@ -1,0 +1,28 @@
+[plugin]
+name = "youtube"
+display_name = "YouTube"
+version = "1.0.0"
+api_version = 2
+entrypoint = "plugin:YouTube"
+capabilities = ["download_client"]
+description = "Saves the audio of a YouTube video somebody chose in the player. Needs yt-dlp."
+author = "DroppedNeedle examples"
+
+[[capability]]
+id = "download_client"
+display_name = "YouTube"
+
+[[settings]]
+key = "yt_dlp"
+label = "yt-dlp"
+help = "Path of the yt-dlp program. Empty looks for yt-dlp in the plugin's data folder, then on PATH."
+
+[[settings]]
+key = "js_runtime"
+label = "JavaScript runtime"
+help = "What yt-dlp runs YouTube's scripts with, such as quickjs:/app/plugins/.data/youtube/qjs. Empty leaves it to yt-dlp."
+
+[[settings]]
+key = "ffmpeg"
+label = "ffmpeg"
+help = "Path of the ffmpeg program. Empty uses the one on PATH, which the Docker image has."

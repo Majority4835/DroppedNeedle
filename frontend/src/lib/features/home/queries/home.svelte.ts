@@ -57,7 +57,8 @@ const NONE_SET_UP: IntegrationStatus = {
 	navidrome: false,
 	plex: false,
 	youtube: false,
-	youtube_api: false
+	youtube_api: false,
+	youtube_download: false
 };
 
 const getIntegrationStatusQueryOptions = (userId: string | null | undefined) =>

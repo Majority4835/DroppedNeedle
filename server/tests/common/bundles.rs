@@ -599,6 +599,10 @@ impl DownloadReadiness for NoDownloadSource {
     fn can_acquire(&self) -> bool {
         false
     }
+
+    fn takes_youtube(&self) -> bool {
+        false
+    }
 }
 
 /// The connection resolver the app builds: the per-user rows in the

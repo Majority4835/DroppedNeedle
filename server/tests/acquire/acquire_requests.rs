@@ -3427,6 +3427,61 @@ impl droppedneedle_library::edition::port::EditionPlans for NoPlan {
     }
 }
 
+/// A song asked for with the YouTube video playing it: refused while the
+/// server cannot save one or the id is no video's, and once approved its
+/// download is for that video, its quality accepted beforehand.
+#[tokio::test]
+async fn a_song_asked_for_with_a_video_downloads_that_video() {
+    let (state, db, dispatch) = setup().await;
+    let song = |video: Option<&str>| {
+        json!({
+            "recording_mbid": MBID_B, "artist_name": "A", "track_title": "T",
+            "youtube_video_id": video,
+        })
+    };
+    let path = "/api/v3/requests/tracks";
+    for video in ["dQw4w9WgXcQ", "../../etc/x"] {
+        let (status, body) = call(
+            &state,
+            Method::POST,
+            path,
+            Some(ADA),
+            Some(song(Some(video))),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{video}: {body}");
+    }
+    let (status, body) = call(&state, Method::POST, path, Some(ADA), Some(song(None))).await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    assert_eq!(body["status"], "awaiting_approval", "{body}");
+
+    db.write("test.seed_video", |tx| {
+        tx.execute(
+            "UPDATE request_history SET youtube_video_id = 'dQw4w9WgXcQ' \
+             WHERE request_kind = 'track'",
+            [],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let uri = format!("/api/v3/requests/approvals/{MBID_B}/approve?kind=track");
+    let (status, body) = call(&state, Method::POST, &uri, Some(ADMIN), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let task = dispatch.take_calls().await.remove(0).id;
+    let plan = dispatch
+        .dispatch
+        .journal()
+        .read("test.plan", move |store| store.task_plan(&task))
+        .await
+        .unwrap();
+    assert_eq!(plan.youtube_video_id.as_deref(), Some("dQw4w9WgXcQ"));
+    assert!(plan.quality_waived);
+    let retried = plan.for_successor();
+    assert_eq!(retried.youtube_video_id, plan.youtube_video_id);
+    assert!(retried.quality_waived);
+}
+
 // Music resting out of season is not fetched again by an ask nobody pressed
 // a button for (the Weekly Mix, a synced playlist). A person asking for it
 // still gets it.

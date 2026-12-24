@@ -69564,6 +69564,7 @@
           "lastfm",
           "navidrome",
           "youtube_api",
+          "youtube_download",
           "plex",
           "library",
           "localfiles"
@@ -69608,6 +69609,10 @@
           "youtube_api": {
             "type": "boolean",
             "description": "The YouTube data API (quota'd) is configured."
+          },
+          "youtube_download": {
+            "type": "boolean",
+            "description": "A song can be downloaded from the YouTube video playing it."
           }
         }
       },
@@ -97857,6 +97862,13 @@
           "track_title": {
             "type": "string",
             "description": "Track title."
+          },
+          "youtube_video_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The YouTube video to take the song from: the one the person is\nplaying. Without it the song is searched for as usual."
           }
         }
       },

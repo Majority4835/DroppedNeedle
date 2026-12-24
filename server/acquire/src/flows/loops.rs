@@ -1120,6 +1120,7 @@ fn album_dispatch(
         release_mbid: None,
         wanted: Vec::new(),
         planned_album: None,
+        youtube_video_id: None,
         idempotency_key,
     }
 }

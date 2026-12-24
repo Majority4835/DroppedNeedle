@@ -54,6 +54,7 @@
 		createRequestAlbumMutation,
 		createRequestTrackMutation
 	} from '$lib/features/downloads/queries/DownloadMutations.svelte';
+	import { useIntegrationStatus } from '$lib/features/home/queries/home.svelte';
 	import { libraryStore } from '$lib/stores/library';
 	import { skipByRating } from '$lib/features/player/state/skipByRating.svelte';
 	import { withBasePath } from '$lib/utils/basePath';
@@ -222,6 +223,39 @@
 	});
 	const albumRequest = createRequestAlbumMutation();
 	const songRequest = createRequestTrackMutation();
+	// The YouTube video playing now, when this server can save its audio and
+	// the song it is for is known.
+	const integrations = useIntegrationStatus();
+	const playingVideo = $derived.by((): { id: string; recording: string } | null => {
+		const item = playerStore.currentQueueItem;
+		if (!integrations.current.youtube_download || item?.sourceType !== 'youtube') return null;
+		const id = item.trackSourceId ?? '';
+		const recording = item.recordingIds?.youtube;
+		if (!/^[\w-]{11}$/.test(id) || !recording || !isValidMbid(recording)) return null;
+		return { id, recording };
+	});
+	let savedVideos = $state<string[]>([]);
+	const videoSaved = $derived(!!playingVideo && savedVideos.includes(playingVideo.id));
+	// Asking for the song alone would only wait beside the video's download.
+	const showKeep = $derived(!!keepWhat && !(keepWhat.recording && playingVideo));
+
+	function saveVideo(): void {
+		const item = playerStore.currentQueueItem;
+		const video = playingVideo;
+		if (!item || !video || videoSaved) return;
+		savedVideos = [...savedVideos, video.id];
+		songRequest
+			.mutateAsync({
+				recording_mbid: video.recording,
+				artist_name: item.artistName,
+				track_title: item.trackName,
+				album_title: item.albumName || null,
+				artist_mbid: item.artistId ?? null,
+				release_group_mbid: isValidMbid(item.albumId) ? item.albumId : null,
+				youtube_video_id: video.id
+			})
+			.catch(() => (savedVideos = savedVideos.filter((one) => one !== video.id)));
+	}
 	let asked = $state<string[]>([]);
 	const keptId = $derived(keepWhat ? (keepWhat.album ?? keepWhat.recording) : null);
 	const kept = $derived(
@@ -368,7 +402,7 @@
 								·
 							</span>{/if}{@render artistName()}
 					</p>
-					{#if stationItem && (bySound || reason || steerable || keepWhat)}
+					{#if playingVideo || (stationItem && (bySound || reason || steerable || keepWhat))}
 						<div class="dn-player__station">
 							{#if bySound || reason}
 								<p class="dn-player__station-why">
@@ -399,7 +433,7 @@
 								>
 									Not this
 								</Button>
-							{:else if keepWhat}
+							{:else if showKeep}
 								<Button
 									variant="primary"
 									size="xs"
@@ -409,6 +443,19 @@
 									onclick={keep}
 								>
 									{kept ? 'Requested' : 'Keep'}
+								</Button>
+							{/if}
+							{#if playingVideo}
+								<Button
+									variant="neutral"
+									size="xs"
+									icon={videoSaved ? Check : Download}
+									disabled={videoSaved}
+									class="dn-player__tab"
+									title="Save this video's audio to the library"
+									onclick={saveVideo}
+								>
+									{videoSaved ? 'Song requested' : 'Download song'}
 								</Button>
 							{/if}
 						</div>

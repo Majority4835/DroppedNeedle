@@ -33,6 +33,11 @@ impl Readiness {
     pub fn can_acquire(&self) -> bool {
         !self.configured.is_empty()
     }
+
+    /// Whether a song can be taken from the YouTube video playing it.
+    pub fn takes_youtube(&self) -> bool {
+        self.configured.contains(&SourceTag::youtube())
+    }
 }
 
 /// Reads [`Readiness`] from the live settings on every call.
@@ -67,6 +72,10 @@ impl SourceReadiness {
 impl droppedneedle_catalog::discover::content::DownloadReadiness for SourceReadiness {
     fn can_acquire(&self) -> bool {
         SourceReadiness::can_acquire(self)
+    }
+
+    fn takes_youtube(&self) -> bool {
+        self.now().takes_youtube()
     }
 }
 

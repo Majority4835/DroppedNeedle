@@ -155,6 +155,7 @@ fn example_and_older_manifests_are_judged() {
             "metadata-joke-toy",
             "stream-toy",
             "webhook-scrobbler",
+            "youtube",
         ]
     );
 

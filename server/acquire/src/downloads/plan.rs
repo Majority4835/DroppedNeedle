@@ -62,6 +62,10 @@ pub struct TaskPlan {
     /// `EditionMode` existed, which resolve via [`Self::edition_mode`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edition_mode: Option<EditionMode>,
+    /// For a single-track download: the YouTube video a person chose to
+    /// take the song from. Tried first, by the `youtube` plugin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub youtube_video_id: Option<String>,
 }
 
 impl TaskPlan {
@@ -113,8 +117,9 @@ impl TaskPlan {
     /// What a retry carries over: the release and whether it is only a
     /// preference, the positions it asks for, the copy it is for and "Get
     /// it from the album". The tracklist with its barcode and a track's
-    /// album are worked out again. A quality waiver is never
-    /// carried over: it belongs to the pick a person confirmed.
+    /// album are worked out again. A quality waiver is carried over with
+    /// the YouTube video it was given for and never otherwise: it belongs
+    /// to the pick a person confirmed.
     pub fn for_successor(&self) -> Self {
         let edition_mode = self.edition_mode;
         let release_preferred = match edition_mode {
@@ -129,6 +134,8 @@ impl TaskPlan {
             album_version: self.album_version,
             release_preferred,
             edition_mode,
+            quality_waived: self.youtube_video_id.is_some(),
+            youtube_video_id: self.youtube_video_id.clone(),
             ..Self::default()
         }
     }

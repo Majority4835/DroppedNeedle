@@ -306,6 +306,30 @@ impl DownloadWorker {
             let picked = sources.remove(at);
             sources.insert(0, picked);
         }
+        // A song asked for from a YouTube video tries that video first.
+        if handled == 0 && task.download_type == "track" {
+            let task_id = task.id.clone();
+            let plan = self
+                .journal
+                .read("downloads.enqueue_plan", move |store| {
+                    store.task_plan(&task_id)
+                })
+                .await;
+            let from_video = match plan {
+                Ok(plan) => plan.youtube_video_id.is_some(),
+                Err(error) => {
+                    tracing::warn!(task_id = %task.id, %error, "task plan unreadable; enqueue skipped");
+                    return false;
+                }
+            };
+            let youtube = SourceTag::youtube();
+            if from_video
+                && let Some(at) = sources.iter().position(|source| source.tag() == youtube)
+            {
+                let chosen = sources.remove(at);
+                sources.insert(0, chosen);
+            }
+        }
         for source in sources {
             let tag = source.tag();
             if let Some(&(why, at)) = prior.get(&tag)

@@ -22,6 +22,7 @@ use axum::response::IntoResponse;
 use axum::routing::get;
 use droppedneedle_acquire::db::AcquireDb;
 use droppedneedle_acquire::downloads::journal::Journal;
+use droppedneedle_acquire::downloads::plan::TaskPlan;
 use droppedneedle_acquire::downloads::sources::SourceError;
 use droppedneedle_acquire::downloads::store::NewTask;
 use droppedneedle_acquire::downloads::{DownloadSource, LeftoverCheck, SourceHandle, SourceTag};
@@ -1451,9 +1452,37 @@ impl Drop for PluginRig {
     }
 }
 
+/// Stands in for yt-dlp: writes the video id it was asked for where
+/// `--output` says, and refuses the video `gonegonegon`.
+const FAKE_YT_DLP: &str = r#"#!/usr/bin/env python3
+import sys
+video = sys.argv[-1].rpartition("=")[2]
+if video == "gonegonegon":
+    sys.exit("ERROR: Video unavailable")
+where = sys.argv[sys.argv.index("--output") + 1]
+with open(where.replace("%(ext)s", "m4a"), "w") as out:
+    out.write(video)
+"#;
+
+/// Stands in for ffmpeg: writes its input and the tags it was given.
+const FAKE_FFMPEG: &str = r#"#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+source = open(args[args.index("-i") + 1]).read()
+tags = [args[at + 1] for at, arg in enumerate(args) if arg == "-metadata"]
+with open(args[-1], "w") as out:
+    out.write("\n".join([source, *tags]))
+"#;
+
 async fn plugin_rig() -> PluginRig {
     let dir = ScratchDir::new("source-plugin");
-    for example in ["local-folder-client", "local-folder-indexer"] {
+    for (name, text) in [("yt-dlp", FAKE_YT_DLP), ("ffmpeg", FAKE_FFMPEG)] {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::write(dir.join(name), text).expect("program");
+        std::fs::set_permissions(dir.join(name), std::fs::Permissions::from_mode(0o755))
+            .expect("program runs");
+    }
+    for example in ["local-folder-client", "local-folder-indexer", "youtube"] {
         copy_dir(
             &repo().join("examples/plugins").join(example),
             &dir.join("plugins").join(example),
@@ -1490,7 +1519,8 @@ async fn plugin_rig() -> PluginRig {
     let downloads = dir.join("downloads");
     let source_text = source_dir.to_string_lossy().into_owned();
     let downloads_text = downloads.to_string_lossy().into_owned();
-    // Every plugin is enabled before the one load, so the four Python
+    let program = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    // Every plugin is enabled before the one load, so the five Python
     // starts overlap instead of running one after another.
     for (name, settings) in [
         (
@@ -1506,6 +1536,10 @@ async fn plugin_rig() -> PluginRig {
         ),
         ("usenet-feed", Vec::new()),
         ("fault-client", Vec::new()),
+        (
+            "youtube",
+            vec![("yt_dlp", program("yt-dlp")), ("ffmpeg", program("ffmpeg"))],
+        ),
     ] {
         let settings: HashMap<String, String> = settings
             .into_iter()
@@ -1538,6 +1572,7 @@ async fn plugin_rig() -> PluginRig {
         running(&host, "local-folder-client"),
         running(&host, "usenet-feed"),
         running(&host, "fault-client"),
+        running(&host, "youtube"),
     );
     PluginRig {
         _dir: dir,
@@ -1596,6 +1631,11 @@ async fn plugin_client(rig: &PluginRig, name: &str, journal: Arc<Journal>) -> Pl
 /// worker believes it, never the text (all three say "disk full"): a
 /// local failure moves to the next result with its release unblamed;
 /// the source's, or one that says nothing, blocklists the release.
+///
+/// The `youtube` client fetches the video a person chose for a song, as
+/// their pick and tagged as the song, once: a second try, or a song nobody
+/// chose a video for, takes nothing from YouTube. A video that is gone is
+/// the source's fault.
 #[tokio::test]
 async fn plugins_conform() {
     use droppedneedle_acquire::downloads::{AttemptState, TaskStatus};
@@ -1662,6 +1702,89 @@ async fn plugins_conform() {
     assert_eq!(
         rejected_reason(strict.enqueue("t-refused", 1).await),
         Reason::NoSource
+    );
+
+    let song_journal = journal_with_task("t-unused", "Test Artist", "Fixtures").await;
+    for (id, video) in [
+        ("t-video", Some("dQw4w9WgXcQ")),
+        ("t-gone", Some("gonegonegon")),
+        ("t-plain", None),
+    ] {
+        let task = NewTask {
+            id: id.to_owned(),
+            user_id: "u1".to_owned(),
+            artist_name: "Test Artist".to_owned(),
+            album_title: "Test Song".to_owned(),
+            release_group_mbid: String::new(),
+            origin: "user".to_owned(),
+            retry_count: 0,
+        };
+        let plan = TaskPlan {
+            quality_waived: video.is_some(),
+            youtube_video_id: video.map(str::to_owned),
+            ..TaskPlan::default()
+        };
+        song_journal
+            .run("test.seed_song", move |store| {
+                store.insert_track_task(&task, &format!("rec-{}", task.id), 1_700_000_000.0)?;
+                store.set_task_plan(&task.id, &plan, 1_700_000_000.0)
+            })
+            .await
+            .expect("song seeds");
+    }
+    let youtube = plugin_client(&rig, "youtube", song_journal).await;
+    let handle = youtube.enqueue("t-video", 0).await.expect("video enqueues");
+    assert!(handle.pinned, "a video somebody chose is their pick");
+    let deadline = std::time::Instant::now() + crate::common::PATIENCE;
+    while !youtube.poll(&handle).await.expect("polls").all_succeeded {
+        assert!(std::time::Instant::now() < deadline, "the video never came");
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let seen = rig
+        .host
+        .download_inspect(
+            &droppedneedle_plugins::capabilities::acquisition::PluginTaskHandle {
+                source: "plugin:youtube".to_owned(),
+                job_name: handle.job_name.clone(),
+                plugin_token: handle.plugin_token.clone(),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("inspects");
+    let made = std::fs::read_to_string(&seen.file_paths[0]).expect("the song is there");
+    assert!(made.starts_with("dQw4w9WgXcQ\n"), "{made}");
+    for tag in ["artist=Test Artist", "title=Test Song"] {
+        assert!(made.lines().any(|line| line == tag), "{tag}: {made}");
+    }
+    assert!(youtube.landed(&handle).await.is_ok());
+    assert_eq!(
+        rejected_reason(youtube.enqueue("t-video", 1).await),
+        Reason::NoSource
+    );
+    assert_eq!(
+        rejected_reason(youtube.enqueue("t-plain", 0).await),
+        Reason::NoSource
+    );
+    let gone = youtube.enqueue("t-gone", 0).await.expect("enqueues");
+    let refused = loop {
+        match youtube.poll(&gone).await {
+            Err(error) => break error,
+            Ok(_) => {
+                assert!(std::time::Instant::now() < deadline, "never refused");
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        }
+    };
+    assert!(
+        matches!(
+            &refused,
+            SourceError::Rejected {
+                reason: Reason::DownloadFailed,
+                ..
+            }
+        ),
+        "{refused:?}"
     );
 
     // The plugin indexer feeding Usenet, on the same running host: only

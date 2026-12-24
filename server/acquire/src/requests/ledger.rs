@@ -276,6 +276,8 @@ pub struct RequestRecord {
     pub duration_seconds: Option<i64>,
     /// Containing release group for exact-track rows.
     pub track_release_group_mbid: Option<String>,
+    /// The YouTube video an exact-track row was asked for with.
+    pub youtube_video_id: Option<String>,
     /// Immutable primary owner; retries keep it.
     pub user_id: Option<String>,
     /// What made the request.

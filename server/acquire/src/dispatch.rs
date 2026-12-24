@@ -98,6 +98,8 @@ pub struct DispatchRequest {
     /// For an album on `release_mbid`: the library copy it is fetched
     /// for, which the files then join.
     pub planned_album: Option<PlannedAlbum>,
+    /// For a track: the YouTube video a person chose to take it from.
+    pub youtube_video_id: Option<String>,
     /// Caller-supplied idempotency key. A repeat dispatch with the same
     /// key answers the original task instead of minting a duplicate;
     /// `None` always mints fresh.
@@ -280,6 +282,7 @@ impl DownloadDispatch {
             Vec::new()
         };
         let planned_album = request.planned_album.clone().filter(|_| on_release);
+        let youtube_video_id = request.youtube_video_id.clone().filter(|_| is_track);
         let task_id = self.mint_task_id();
         let now = self.journal.db().now_unix_f64();
         // An album ask without a release fetches the edition the library
@@ -365,6 +368,10 @@ impl DownloadDispatch {
                     ..
                 }
             ),
+            // They heard the copy they asked for, so its quality is waived;
+            // the waiver covers the attempt that fetches it and no other.
+            quality_waived: youtube_video_id.is_some(),
+            youtube_video_id,
             ..TaskPlan::default()
         };
         let namespaced = request

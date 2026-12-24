@@ -42,6 +42,12 @@ impl SourceTag {
         Self::Plugin(key.strip_prefix(PLUGIN_PREFIX).unwrap_or(key).to_owned())
     }
 
+    /// The plugin that downloads a YouTube video a person chose: the one
+    /// named `youtube`.
+    pub fn youtube() -> Self {
+        Self::plugin("youtube")
+    }
+
     /// The source as people know it: "Soulseek", "Usenet", "Deezer", or
     /// the plugin's name.
     pub fn label(&self) -> &str {

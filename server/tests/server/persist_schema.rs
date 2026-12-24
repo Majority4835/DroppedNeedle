@@ -760,6 +760,10 @@ const SHIPPED: &[(&str, &str)] = &[
         "0243_season_resting.sql",
         "b4d85c1bff26de326271ef2e08b13513f589faefe832c19e341bbe34ecc58ccb",
     ),
+    (
+        "0244_request_youtube_video.sql",
+        "1e04dd68bb11f490d2b849c274f6d6c0f5ec23a1c3eabc46177fa61bea9b6bb9",
+    ),
 ];
 
 /// 0232 adds `local_albums.indexed_track_count`, backfills it from indexed

@@ -361,6 +361,60 @@ describe('a station in the player bar', () => {
 		expect(api.calls('POST /api/v3/requests/tracks')[0].body).not.toHaveProperty('made_from');
 	});
 
+	it('downloads the song from the YouTube video playing it', async () => {
+		authStore.setUser(
+			toAuthUser({
+				id: 'user-1',
+				display_name: 'Ada',
+				role: 'user',
+				email: null,
+				avatar_url: null,
+				username: 'ada',
+				username_display: 'Ada'
+			})
+		);
+		queryClient.setQueryData(HomeQueryKeyFactory.integrationStatus('user-1'), {
+			download_client: true,
+			jellyfin: false,
+			lastfm: false,
+			library: true,
+			listenbrainz: false,
+			localfiles: true,
+			navidrome: false,
+			plex: false,
+			youtube: true,
+			youtube_api: false,
+			youtube_download: true
+		});
+		onTestFinished(() => queryClient.clear());
+		api.use({ 'POST /api/v3/requests/tracks': { status: 'queued' } });
+		const song: QueueItem = {
+			trackSourceId: 'dQw4w9WgXcQ',
+			trackName: 'King Park',
+			artistName: 'La Dispute',
+			trackNumber: 0,
+			albumId: '',
+			albumName: '',
+			coverUrl: null,
+			sourceType: 'youtube',
+			recordingIds: { youtube: '22222222-3333-4444-8555-666666666666' },
+			queueOrigin: 'context',
+			playlistTrackId: 'radio:la dispute|king park'
+		};
+		vi.spyOn(playerStore, 'currentQueueItem', 'get').mockReturnValue(song);
+		await renderWithQuery(Player, {});
+
+		// The song's own Keep would only wait beside this download.
+		await expect.element(page.getByRole('button', { name: 'Keep' })).not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Download song' }).click();
+		await expect.element(page.getByRole('button', { name: 'Song requested' })).toBeDisabled();
+		await expect.poll(() => api.calls('POST /api/v3/requests/tracks').length).toBe(1);
+		expect(api.calls('POST /api/v3/requests/tracks')[0].body).toMatchObject({
+			recording_mbid: '22222222-3333-4444-8555-666666666666',
+			youtube_video_id: 'dQw4w9WgXcQ'
+		});
+	});
+
 	it('shows nothing of the station for a track queued beside it', async () => {
 		const queued: QueueItem = {
 			trackSourceId: 't9',

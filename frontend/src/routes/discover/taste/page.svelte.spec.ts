@@ -106,7 +106,8 @@ function server(groups: Group[]) {
 			navidrome: false,
 			plex: false,
 			youtube: false,
-			youtube_api: false
+			youtube_api: false,
+			youtube_download: false
 		},
 		'GET /api/v3/me/listening-history': {
 			state: null,

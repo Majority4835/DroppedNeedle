@@ -548,6 +548,11 @@ Files mode (non-empty `files`) means the client fetches exactly those files.
 Folder mode (empty `files`) means the client works out the files itself and
 reports them when done.
 
+A client plugin named `youtube` is also handed songs directly: when a person
+presses Download song while a YouTube video plays, its `enqueue` gets a
+`payload` of JSON with `video_id`, `artist`, `title` and `album`, without a
+search. The quality settings do not refuse that one file.
+
 Examples: `examples/plugins/http-catalog` (files mode),
 `examples/plugins/local-folder-client` with `local-folder-indexer` (folder
 mode, two plugins paired).
@@ -723,7 +728,7 @@ helper waits 15 seconds for an answer.
 
 ## Examples
 
-All in `examples/plugins/`, all using fictional hosts:
+All in `examples/plugins/`, all but `youtube` using fictional hosts:
 
 - `webhook-scrobbler`: `scrobbler`, the smallest plugin.
 - `metadata-joke-toy`: `metadata_provider` and `purchase_links`.
@@ -733,6 +738,8 @@ All in `examples/plugins/`, all using fictional hosts:
   settings panel. Read this one first for sources.
 - `local-folder-client` and `local-folder-indexer`: folder mode, one plugin
   feeding another.
+- `youtube`: a `download_client` that runs yt-dlp and ffmpeg, for real use
+  (see [Songs from YouTube](docs/downloads.md#songs-from-youtube)).
 
 They double as the plugin tests: the server's test suite runs each one as a
 real process.

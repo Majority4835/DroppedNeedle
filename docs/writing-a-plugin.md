@@ -135,6 +135,7 @@ release. Admins press **Update** to move to it.
 
 - A download source: `examples/plugins/http-catalog` (files mode) or the
   `local-folder-client` and `local-folder-indexer` pair (folder mode).
+- A client that runs another program: `examples/plugins/youtube`.
 - Events, routes and publishing: `examples/plugins/events-echo-toy`.
 - Streaming tracks you do not have: `examples/plugins/stream-toy`.
 - A plugin in another language: set `command` in `plugin.toml` and speak the

@@ -515,6 +515,7 @@ impl PlaylistRequests {
             release_group_mbid: Some(group),
             artist_mbid: None,
             release_mbid: None,
+            youtube_video_id: None,
         };
         Ok(RequestsService::new(&self.requests)
             .request_track(caller, &intake, TrackAsk::Import)

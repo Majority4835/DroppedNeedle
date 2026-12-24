@@ -337,7 +337,7 @@ droppedneedle_kernel::sql! {
          rh.track_title, rh.duration_seconds, rh.track_release_group_mbid, rh.user_id, \
          rh.requested_by_name, rh.requested_at, rh.completed_at, rh.download_task_id, \
          rh.generation, rh.dispatch_authorized, rh.monitor_artist, rh.auto_download_artist, \
-         rh.reviewed_by_name, rh.reviewed_at, rh.origin, rh.direct_at \
+         rh.reviewed_by_name, rh.reviewed_at, rh.origin, rh.direct_at, rh.youtube_video_id \
          FROM request_history rh";
     /// Per-user filter: with `?1` NULL every row passes; otherwise the
     /// row's owner or a listener is `?1` and that user has not hidden it.
@@ -408,9 +408,9 @@ droppedneedle_kernel::sql! {
          status, monitor_artist, auto_download_artist, user_id, requested_by_name, \
          reviewed_by_id, reviewed_by_name, reviewed_at, download_task_id, release_mbid, \
          request_kind, track_title, duration_seconds, track_release_group_mbid, \
-         dispatch_authorized, generation, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, ?7, \
+         dispatch_authorized, generation, origin, youtube_video_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, ?7, \
          ?8, ?9, ?10, ?11, ?12, ?13, NULL, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, \
-         ?24)";
+         ?24, ?25)";
     /// The owner as the new row's first listener, with where they asked
     /// (`?5`).
     pub(crate) INSERT_OWNER = "INSERT INTO request_history_requesters (user_id, \

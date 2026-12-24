@@ -230,6 +230,10 @@ pub struct IntegrationStatus {
     pub navidrome: bool,
     /// The YouTube data API (quota'd) is configured.
     pub youtube_api: bool,
+    /// A song can be downloaded from the YouTube video playing it.
+    #[serde(default)]
+    #[schema(required)]
+    pub youtube_download: bool,
     /// A Plex source is connected.
     pub plex: bool,
     /// The native library has files.

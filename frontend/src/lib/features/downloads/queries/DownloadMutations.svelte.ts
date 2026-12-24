@@ -55,6 +55,8 @@ interface TrackRequestInput {
 	release_group_mbid?: string | null;
 	artist_mbid?: string | null;
 	release_id?: string | null;
+	// The YouTube video playing the song, to save its audio.
+	youtube_video_id?: string | null;
 }
 
 const tasks = () => [downloadsChanged(authStore.user?.id)];
@@ -271,9 +273,10 @@ export function createRequestTrackMutation() {
 				duration_seconds: input.duration_seconds ?? null,
 				release_group_mbid: input.release_group_mbid ?? null,
 				artist_mbid: input.artist_mbid ?? null,
-				release_mbid: input.release_id ?? null
+				release_mbid: input.release_id ?? null,
+				youtube_video_id: input.youtube_video_id ?? null
 			}),
-		onSuccess: (data: TrackIntakeResponse) => {
+		onSuccess: (data: TrackIntakeResponse, input: TrackRequestInput) => {
 			if (data.place) {
 				toastStore.show(placeToast([data.place]));
 				return;
@@ -282,9 +285,11 @@ export function createRequestTrackMutation() {
 				message:
 					data.status === 'awaiting_approval'
 						? 'Track request submitted for admin approval'
-						: noSourceReady()
-							? WAITING_FOR_SOURCE_COPY
-							: 'Track requested - searching for downloads',
+						: input.youtube_video_id
+							? 'Track requested - saving it from YouTube'
+							: noSourceReady()
+								? WAITING_FOR_SOURCE_COPY
+								: 'Track requested - searching for downloads',
 				type: 'success'
 			});
 		},

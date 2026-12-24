@@ -40,6 +40,8 @@ use droppedneedle_kernel::runtime_config::{
 pub trait DownloadReadiness: Send + Sync {
     /// Whether music can be acquired now.
     fn can_acquire(&self) -> bool;
+    /// Whether a song can be taken from the YouTube video playing it.
+    fn takes_youtube(&self) -> bool;
 }
 
 /// One section now; a section that cannot be read counts as off, with a
@@ -106,6 +108,7 @@ impl IntegrationSettings {
             youtube_api: youtube.enabled
                 && youtube.api_enabled
                 && !youtube.api_key.expose().trim().is_empty(),
+            youtube_download: self.downloads.takes_youtube(),
             plex: plex.enabled
                 && !plex.plex_url.is_empty()
                 && !plex.plex_token.is_empty()

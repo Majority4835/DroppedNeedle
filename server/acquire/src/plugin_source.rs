@@ -105,6 +105,16 @@ pub fn release_identity(release: &PluginSearchResult) -> String {
     format!("{title}\u{1f}{}", release.size_bytes.max(0) / (1024 * 1024))
 }
 
+/// What the `youtube` plugin's client is handed for a video a person chose:
+/// the video, and the names to tag its audio with.
+#[derive(serde::Serialize)]
+struct ChosenVideo<'a> {
+    video_id: &'a str,
+    artist: &'a str,
+    title: &'a str,
+    album: &'a str,
+}
+
 /// Rank one source's releases for an automatic pick: only those that pass
 /// every gate, by band, quality tier and score, best first. Ties keep
 /// title order.
@@ -415,6 +425,41 @@ impl DownloadSource for PluginDownloadSource {
 }
 
 impl PluginDownloadSource {
+    /// The YouTube video a person asked for this song from, as a release
+    /// of the `youtube` plugin. None for any other source or task.
+    async fn chosen_video(
+        &self,
+        task: &TaskRow,
+        target: &SearchTarget,
+    ) -> Result<Option<PluginSearchResult>, SourceError> {
+        if self.tag != SourceTag::youtube() {
+            return Ok(None);
+        }
+        let task_id = task.id.clone();
+        let plan = self
+            .journal
+            .read("downloads.chosen_video", move |store| {
+                store.task_plan(&task_id)
+            })
+            .await
+            .map_err(|error| SourceError::LocalFault(error.to_string()))?;
+        let (Some(video_id), Some(track)) = (plan.youtube_video_id, target.track.as_ref()) else {
+            return Ok(None);
+        };
+        let payload = serde_json::to_string(&ChosenVideo {
+            video_id: &video_id,
+            artist: &track.artist,
+            title: &track.title,
+            album: &target.album_title,
+        })
+        .map_err(|error| SourceError::LocalFault(error.to_string()))?;
+        Ok(Some(PluginSearchResult {
+            title: format!("{} - {}", track.artist, track.title),
+            payload,
+            ..PluginSearchResult::default()
+        }))
+    }
+
     async fn enqueue_pick(
         &self,
         task_id: &str,
@@ -432,6 +477,14 @@ impl PluginDownloadSource {
         let blocked = super::sources::blocklist(&self.journal, &self.tag).await?;
         let skipped = super::sources::automatic_blocklist(&self.journal, &task, &self.tag).await?;
         let index = candidate_index.max(0) as usize;
+        if index == 0
+            && let Some(release) = self.chosen_video(&task, &target).await?
+            && !blocked.blocks(&release_identity(&release))
+        {
+            let mut handle = self.enqueue_release(&task, &release, index).await?;
+            handle.pinned = true;
+            return Ok(handle);
+        }
         // The automatic search review's pick of a copy a landing turned
         // down for the album is dropped: the walk below finds another.
         if let JobCandidatePlan::Pinned {

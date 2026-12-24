@@ -87,6 +87,7 @@ fn record_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RequestRecord> {
         track_title: row.get(8)?,
         duration_seconds: row.get(9)?,
         track_release_group_mbid: row.get(10)?,
+        youtube_video_id: row.get(24)?,
         user_id: row.get(11)?,
         requested_by_name: row.get(12)?,
         requesters: Vec::new(),
@@ -258,6 +259,7 @@ pub(super) fn begin_tx(
             record.dispatch_authorized,
             generation,
             record.origin.as_str(),
+            record.youtube_video_id,
         ],
     )?;
     if let Some(at) = record.direct_at {

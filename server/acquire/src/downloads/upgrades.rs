@@ -130,6 +130,7 @@ impl Upgrades {
             release_mbid: None,
             wanted: Vec::new(),
             planned_album: None,
+            youtube_video_id: None,
             idempotency_key: None,
         };
         match self.dispatch.dispatch(&request).await {

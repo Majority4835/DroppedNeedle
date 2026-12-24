@@ -1353,6 +1353,7 @@ async fn journey_acquire_transactional_event_hooks() {
                     track_title: None,
                     duration_seconds: None,
                     track_release_group_mbid: None,
+                    youtube_video_id: None,
                     status: RequestStatus::AwaitingApproval,
                     requested_at: 10,
                     completed_at: None,

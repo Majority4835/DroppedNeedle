@@ -914,6 +914,7 @@ impl SpotifySync {
             release_group_mbid: Some(group.to_owned()),
             artist_mbid: None,
             release_mbid: None,
+            youtube_video_id: None,
         };
         match RequestsService::new(&self.requests)
             .request_track(owner, &intake, TrackAsk::GrantedImport)

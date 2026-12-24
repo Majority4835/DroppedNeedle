@@ -8,6 +8,7 @@ Admins can filter Active and History by requester. **My requests** shows request
 
 - [Which edition is fetched](#which-edition-is-fetched)
 - [Single tracks](#single-tracks)
+- [Songs from YouTube](#songs-from-youtube)
 - [Following artists](#following-artists)
 - [Approvals](#approvals)
 - [When a download finishes](#when-a-download-finishes)
@@ -44,6 +45,20 @@ Some songs are on a single that nobody shares, while the album with the same son
 The download only stops this way when something besides the file's album tag shows it is the album's track: its own MusicBrainz tags name the album, or MusicBrainz lists a release of that album title by the artist with the song on it. An album tag MusicBrainz doesn't know (a peer's "Singles 2020") counts as a poor match, and the next source is tried. A placeholder album tag such as "Unknown Album" counts as no album tag. Once you chose "Get it from the album", a whole-album download (as on Usenet) gives just the song: its other tracks are left out, neither imported nor held. A copy tagged with the album's own MusicBrainz ids (as Picard tags it) is imported as your single's song too, and AcoustID hearing the album's recording in it counts as a match.
 
 Every finished download is checked before it touches the library: the files must be readable audio of the right album and edition, inside your quality range, and match a release of the album you asked for track by track. Files that pass are tagged (unless their folder keeps its own tags), named by your [import naming script](#import-naming-script) and filed in the library. Files that don't fit well enough are held for you to look at, and bad sources get quarantined so they stop winning.
+
+## Songs from YouTube
+
+Radio plays songs you don't own through YouTube. With the YouTube plugin set up, the player bar shows **Download song** while such a video plays, when DroppedNeedle knows which recording it is. It asks for that one song and saves the audio of the very video you hear. It is a request like any other: approvals, quotas and the match checks apply, so a video that runs much longer or shorter than the song is turned down, and one DroppedNeedle is not sure about waits under [Held files](#held-files). If the video cannot be fetched, the song is looked for in your other sources.
+
+The file is an MP3 of 160 kbit/s, about what YouTube sends, and your quality settings let it in because somebody chose it. It counts as low quality, so it is a stand-in: with [Upgrades](#upgrades) and their background scan switched on, a better copy replaces it once a source has one, and the YouTube file goes to the recycle bin. Nothing is ever taken from YouTube without somebody pressing the button. If the song is already being downloaded, pressing it joins that download.
+
+An admin sets it up once:
+
+1. Copy `examples/plugins/youtube` from the DroppedNeedle repository into the plugins folder (`/app/plugins/youtube`).
+2. Put the plain `yt-dlp` program from [its releases](https://github.com/yt-dlp/yt-dlp/releases) in `/app/plugins/.data/youtube/`. yt-dlp also needs a JavaScript runtime for YouTube. A plugin may use 1 GiB of address space, which is usually too little for Deno and Node, so put a [QuickJS](https://bellard.org/quickjs/) `qjs` beside it and enter `quickjs:/app/plugins/.data/youtube/qjs` as the JavaScript runtime. The file must be executable.
+3. Enable **YouTube** under Settings > Plugins. Its card says when yt-dlp or ffmpeg is missing.
+
+YouTube changes often; when songs start to fail, replace `yt-dlp` with its newest release first. YouTube's terms do not allow downloading without permission, and copyright applies to what you save, so use it for music you have the right to copy.
 
 ## Following artists
 

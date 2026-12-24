@@ -79,7 +79,8 @@ describe('the Downloads page with no download source on', () => {
 				navidrome: false,
 				plex: false,
 				youtube: false,
-				youtube_api: false
+				youtube_api: false,
+				youtube_download: false
 			},
 			'GET /api/v3/held': { entries: [held] }
 		});

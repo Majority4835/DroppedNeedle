@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
+use super::error::RequestsError;
 use super::ledger::RequestStatus;
 use droppedneedle_catalog::discover::record::MadeFrom;
 use droppedneedle_catalog::local::models::LibraryPlace;
@@ -88,6 +89,34 @@ pub struct TrackIntake {
     pub artist_mbid: Option<String>,
     /// Release MBID.
     pub release_mbid: Option<String>,
+    /// The YouTube video to take the song from: the one the person is
+    /// playing. Without it the song is searched for as usual.
+    pub youtube_video_id: Option<String>,
+}
+
+impl TrackIntake {
+    /// Refuse a video named with an id no YouTube video has (they are
+    /// eleven letters, digits, dashes and underscores), and any video
+    /// while the server cannot save one.
+    pub(super) fn check_video(
+        &self,
+        takes_youtube: impl FnOnce() -> bool,
+    ) -> Result<(), RequestsError> {
+        let Some(video) = self.youtube_video_id.as_deref() else {
+            return Ok(());
+        };
+        let known = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_';
+        let refused = if video.len() != 11 || !video.bytes().all(known) {
+            "That is not a YouTube video id"
+        } else if !takes_youtube() {
+            "Downloading from YouTube is not set up on this server"
+        } else {
+            return Ok(());
+        };
+        Err(RequestsError::InvalidInput {
+            message: refused.to_owned(),
+        })
+    }
 }
 
 /// One batch row.

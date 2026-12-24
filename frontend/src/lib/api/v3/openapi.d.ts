@@ -21739,6 +21739,8 @@ export interface components {
             youtube: boolean;
             /** @description The YouTube data API (quota'd) is configured. */
             youtube_api: boolean;
+            /** @description A song can be downloaded from the YouTube video playing it. */
+            youtube_download: boolean;
         };
         /** @description A wish written beside the line for the host's playing device to carry out. */
         JamAsk: {
@@ -34371,6 +34373,11 @@ export interface components {
             release_mbid?: string | null;
             /** @description Track title. */
             track_title: string;
+            /**
+             * @description The YouTube video to take the song from: the one the person is
+             *     playing. Without it the song is searched for as usual.
+             */
+            youtube_video_id?: string | null;
         };
         /** @description Exact-track intake response. */
         TrackIntakeResponse: {
