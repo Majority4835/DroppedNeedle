@@ -1,7 +1,7 @@
 //! System info, login and user identity routes.
 
 use axum::body::Body;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
@@ -11,6 +11,7 @@ use droppedneedle_auth::compat_auth::jellyfin::{
 };
 use droppedneedle_auth::compat_auth::quick_connect::{AskingApp, Waiting};
 use droppedneedle_auth::session::client_ip::ClientIp;
+use droppedneedle_kernel::extract::ValidQuery;
 use uuid::Uuid;
 
 use super::builders::{self};
@@ -256,7 +257,7 @@ pub(super) async fn quick_connect_initiate(
 /// `Connect`: whether the code was allowed yet. 404 once it ran out.
 pub(super) async fn quick_connect_poll(
     State(state): State<JellyfinState>,
-    Query(query): Query<QuickConnectPollQuery>,
+    ValidQuery(query): ValidQuery<QuickConnectPollQuery>,
 ) -> Response {
     let now = state.passwords.clock().now_unix();
     match state.passwords.quick_connect().poll(&query.secret, now) {

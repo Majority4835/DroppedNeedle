@@ -154,6 +154,10 @@ const RULES: &[Rule] = &[
                 "library/src/scan/",
                 "the scan's window commits, inventory pages and failure rows",
             ),
+            place(
+                "library/src/seasons.rs",
+                "a season folder's tracks switched on or off, a chunk at a time",
+            ),
         ],
     },
 ];
@@ -1418,6 +1422,12 @@ const TAG_GROUP_READS: IdentityRead = IdentityRead {
             "acquire/src/landing/sql.rs",
             2,
             "the landing keeps copies on an album whose files' tags disagree, which own nothing",
+        ),
+        (
+            "acquire/src/requests/sql.rs",
+            1,
+            "an album of a season folder whose season is off has no indexed file, so owns_group! \
+             leaves it out",
         ),
         (
             "catalog/src/local/perf_tests.rs",

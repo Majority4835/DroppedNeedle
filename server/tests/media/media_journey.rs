@@ -553,6 +553,7 @@ async fn quick_connect_links_the_callers_own_jellyfin_account() {
 
     mock.off.store(true, Ordering::SeqCst);
     let (status, body) = post(start, bob.authorization.clone()).await;
-    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"]["code"], "CONFLICT", "{body}");
     app.stop().await;
 }
