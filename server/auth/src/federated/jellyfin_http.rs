@@ -1,4 +1,5 @@
-//! The live Jellyfin client for sign-in and the admin user import.
+//! The live Jellyfin client for sign-in, the single sign-on link and the
+//! admin user import.
 //!
 //! The server's address comes from the Jellyfin settings, read live on
 //! each call and parsed as a web address; every request URL is built from
@@ -12,12 +13,13 @@ use std::time::Duration;
 use reqwest::Url;
 
 use super::jellyfin_login::{JellyfinProfile, emby_auth_header};
-use super::jellyfin_models::{AuthenticationResultWire, UserWire};
+use super::jellyfin_models::{AuthenticationResultWire, QuickConnectWire, UserWire};
 use super::settings::{InstallIds, SignInSettings};
 use super::users::PROVIDER_JELLYFIN;
 use super::{FederatedError, endpoint, web_address};
 use crate::users::stores::{BoxFuture, DirectoryError, DirectoryUser, UserDirectory};
 use droppedneedle_kernel::http_client::read_capped;
+use droppedneedle_kernel::runtime_config::Secret;
 use droppedneedle_kernel::runtime_config::secret_sections::JellyfinConnection;
 use droppedneedle_kernel::runtime_config::{ConfigStore, Live};
 
@@ -140,6 +142,141 @@ impl JellyfinHttp {
             access_token: result.access_token,
         })
     }
+}
+
+/// The server and API key the single sign-on link works with, read once so
+/// every step of a link goes to the same server.
+pub struct LinkServer {
+    base_url: Url,
+    api_key: Secret,
+}
+
+impl JellyfinHttp {
+    /// The server to link single sign-on users on, or `None` while the
+    /// switch is off, Jellyfin is off, or its address or key is missing.
+    pub fn sso_link_server(&self) -> Option<LinkServer> {
+        let section = self
+            .connection
+            .get()
+            .inspect_err(|error| tracing::warn!(%error, "cannot read jellyfin settings"))
+            .ok()?;
+        if !section.enabled || !section.link_on_sso || section.api_key.is_blank() {
+            return None;
+        }
+        Some(LinkServer {
+            base_url: web_address(&section.jellyfin_url)?,
+            api_key: section.api_key.clone(),
+        })
+    }
+
+    /// The server's users, with what each may do.
+    pub async fn users_with_policy(
+        &self,
+        server: &LinkServer,
+    ) -> Result<Vec<UserWire>, FederatedError> {
+        let request = self
+            .http
+            .get(endpoint(&server.base_url, &["Users"]))
+            .header(reqwest::header::AUTHORIZATION, server.key_header());
+        let users: Vec<serde_json::Value> = answer("the user list", request).await?;
+        Ok(users
+            .into_iter()
+            .filter_map(|user| serde_json::from_value::<UserWire>(user).ok())
+            .filter(|user| !user.id.is_empty())
+            .collect())
+    }
+
+    /// A user-scoped token for `user`: a Quick Connect request is started,
+    /// approved for them with the API key, and traded for their session.
+    /// Their password is never involved. Fails when Quick Connect is off on
+    /// the server.
+    pub async fn session_for(
+        &self,
+        server: &LinkServer,
+        user: &UserWire,
+    ) -> Result<JellyfinProfile, FederatedError> {
+        let device = emby_auth_header(&self.ids.jellyfin_device_id());
+        let started: QuickConnectWire = answer(
+            "Quick Connect start",
+            self.http
+                .post(endpoint(&server.base_url, &["QuickConnect", "Initiate"]))
+                .header(reqwest::header::AUTHORIZATION, &device),
+        )
+        .await?;
+        let mut approve = endpoint(&server.base_url, &["QuickConnect", "Authorize"]);
+        approve
+            .query_pairs_mut()
+            .append_pair("code", &started.code)
+            .append_pair("userId", &user.id);
+        let approved: bool = answer(
+            "Quick Connect approval",
+            self.http
+                .post(approve)
+                .header(reqwest::header::AUTHORIZATION, server.key_header()),
+        )
+        .await?;
+        if !approved {
+            return Err(FederatedError::ProviderUnavailable(
+                "Jellyfin did not approve the Quick Connect code".to_owned(),
+            ));
+        }
+        let body = serde_json::json!({ "Secret": started.secret });
+        let result: AuthenticationResultWire = answer(
+            "Quick Connect sign-in",
+            self.http
+                .post(endpoint(
+                    &server.base_url,
+                    &["Users", "AuthenticateWithQuickConnect"],
+                ))
+                .header(reqwest::header::AUTHORIZATION, &device)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body(body.to_string()),
+        )
+        .await?;
+        if result.user.id != user.id || result.access_token.is_empty() {
+            return Err(FederatedError::ProviderUnavailable(
+                "Jellyfin signed in another account than the one asked for".to_owned(),
+            ));
+        }
+        Ok(JellyfinProfile {
+            avatar_url: None,
+            username: result
+                .user
+                .name
+                .or_else(|| user.name.clone())
+                .unwrap_or_default(),
+            jellyfin_user_id: result.user.id,
+            access_token: result.access_token,
+        })
+    }
+}
+
+impl LinkServer {
+    fn key_header(&self) -> String {
+        format!("MediaBrowser Token=\"{}\"", self.api_key.expose())
+    }
+}
+
+/// Send one call and decode its JSON answer. `what` names the call in the
+/// failure, which never carries its URL.
+async fn answer<T: serde::de::DeserializeOwned>(
+    what: &str,
+    request: reqwest::RequestBuilder,
+) -> Result<T, FederatedError> {
+    let failed = |why: String| FederatedError::ProviderUnavailable(format!("{what}: {why}"));
+    let response = request
+        .header(reqwest::header::ACCEPT, "application/json")
+        .timeout(TIMEOUT)
+        .send()
+        .await
+        .map_err(|cause| failed(cause.without_url().to_string()))?;
+    if !response.status().is_success() {
+        return Err(failed(format!("HTTP {}", response.status().as_u16())));
+    }
+    let bytes = read_capped(response, MAX_BODY_BYTES)
+        .await
+        .map_err(|_| failed("the answer could not be read".to_owned()))?;
+    serde_json::from_slice(&bytes).map_err(|_| failed("an unexpected answer".to_owned()))
 }
 
 /// The primary image of user `id` on the server at `base`.

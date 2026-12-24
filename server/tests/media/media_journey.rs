@@ -432,3 +432,127 @@ async fn seed_track(app: &TestApp) {
     .join(";\n");
     app.seed(&seed).await;
 }
+
+/// Linking a Jellyfin account with Quick Connect: the person gets a code
+/// and never the secret, the poll waits until the code is approved and then
+/// links the account that approved it, once. Another person's poll finds no
+/// code, and a server with Quick Connect off says so.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quick_connect_links_the_callers_own_jellyfin_account() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use axum::extract::{Query, State};
+    use axum::routing::{get, post};
+    use axum::{Json, Router};
+
+    #[derive(Default)]
+    struct Mock {
+        off: AtomicBool,
+        approved: AtomicBool,
+    }
+    async fn initiate(
+        State(mock): State<Arc<Mock>>,
+    ) -> Result<Json<serde_json::Value>, StatusCode> {
+        if mock.off.load(Ordering::SeqCst) {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        Ok(Json(json!({
+            "Authenticated": false, "Secret": "qc-secret", "Code": "246810",
+        })))
+    }
+    async fn connect(
+        State(mock): State<Arc<Mock>>,
+        Query(query): Query<std::collections::HashMap<String, String>>,
+    ) -> Result<Json<serde_json::Value>, StatusCode> {
+        if query.get("secret").map(String::as_str) != Some("qc-secret") {
+            return Err(StatusCode::NOT_FOUND);
+        }
+        Ok(Json(json!({
+            "Authenticated": mock.approved.load(Ordering::SeqCst),
+            "Secret": "qc-secret", "Code": "246810",
+        })))
+    }
+    async fn sign_in(
+        State(mock): State<Arc<Mock>>,
+        Json(body): Json<serde_json::Value>,
+    ) -> Result<Json<serde_json::Value>, StatusCode> {
+        if body["Secret"] != "qc-secret" || !mock.approved.load(Ordering::SeqCst) {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        Ok(Json(json!({
+            "User": {"Id": "jf-ada", "Name": "Ada"}, "AccessToken": "jf-token-ada",
+        })))
+    }
+    let mock = Arc::new(Mock::default());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("mock binds");
+    let base = format!("http://{}", listener.local_addr().expect("mock address"));
+    let router = Router::new()
+        .route("/QuickConnect/Initiate", post(initiate))
+        .route("/QuickConnect/Connect", get(connect))
+        .route("/Users/AuthenticateWithQuickConnect", post(sign_in))
+        .with_state(mock.clone());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+
+    let app = TestApp::start("media-quick-connect").await;
+    let admin = app.login_admin().await;
+    let (status, body) = app
+        .call(
+            "PUT",
+            "/api/v3/settings/jellyfin",
+            &[("authorization", admin.as_str())],
+            Some(json!({
+                "jellyfin_url": base, "api_key": "key", "user_id": "", "enabled": true,
+            })),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let ada = app.login_user("ada").await;
+    let bob = app.login_user("bob").await;
+    let post = |path: &'static str, authorization: String| {
+        let app = &app;
+        async move {
+            app.call(
+                "POST",
+                path,
+                &[("authorization", authorization.as_str())],
+                None,
+            )
+            .await
+        }
+    };
+    let start = "/api/v3/remotes/jellyfin/quick-connect";
+    let poll = "/api/v3/remotes/jellyfin/quick-connect/poll";
+
+    let (status, body) = post(start, ada.authorization.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body, json!({"code": "246810"}), "the secret stays here");
+    let (_, body) = post(poll, ada.authorization.clone()).await;
+    assert_eq!(body["state"], "waiting", "{body}");
+
+    mock.approved.store(true, Ordering::SeqCst);
+    let (_, body) = post(poll, bob.authorization.clone()).await;
+    assert_eq!(body["state"], "expired", "the code is not Bob's: {body}");
+    let (_, body) = post(poll, ada.authorization.clone()).await;
+    assert_eq!(body["state"], "linked", "{body}");
+    let (_, body) = app
+        .call(
+            "GET",
+            "/api/v3/remotes/jellyfin/connection",
+            &[("authorization", ada.authorization.as_str())],
+            None,
+        )
+        .await;
+    assert_eq!(body["connected"], true, "{body}");
+    let (_, body) = post(poll, ada.authorization.clone()).await;
+    assert_eq!(body["state"], "expired", "a code is spent once: {body}");
+
+    mock.off.store(true, Ordering::SeqCst);
+    let (status, body) = post(start, bob.authorization.clone()).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    app.stop().await;
+}

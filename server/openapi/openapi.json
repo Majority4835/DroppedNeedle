@@ -38325,6 +38325,62 @@
         ]
       }
     },
+    "/api/v3/remotes/jellyfin/quick-connect": {
+      "post": {
+        "tags": [
+          "remotes"
+        ],
+        "summary": "Start linking the caller's own Jellyfin account with Quick Connect: a\ncode to type into Jellyfin. 409 when Quick Connect is off there.",
+        "operationId": "remotes_start_quick_connect",
+        "responses": {
+          "200": {
+            "description": "The code to type into Jellyfin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickConnectCode"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "user"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v3/remotes/jellyfin/quick-connect/poll": {
+      "post": {
+        "tags": [
+          "remotes"
+        ],
+        "summary": "Ask whether the caller's Quick Connect code was approved. An approved\none links that Jellyfin account.",
+        "operationId": "remotes_poll_quick_connect",
+        "responses": {
+          "200": {
+            "description": "Where the code stands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickConnectPoll"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "user"
+            ]
+          }
+        ]
+      }
+    },
     "/api/v3/remotes/navidrome/folders": {
       "get": {
         "tags": [
@@ -70181,6 +70237,11 @@
             "description": "Jellyfin base URL.",
             "default": "http://jellyfin:8096"
           },
+          "link_on_sso": {
+            "type": "boolean",
+            "description": "Link the Jellyfin account with the same username when someone signs\nin with single sign-on, through Quick Connect and the API key.",
+            "default": false
+          },
           "login_enabled": {
             "type": "boolean",
             "description": "Jellyfin login switch.",
@@ -86174,6 +86235,41 @@
             "description": "Job kinds with queued, running or failed jobs, in kind order."
           }
         }
+      },
+      "QuickConnectCode": {
+        "type": "object",
+        "description": "A Quick Connect code for linking the caller's Jellyfin account.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What the person types into Jellyfin, under Quick Connect."
+          }
+        }
+      },
+      "QuickConnectPoll": {
+        "type": "object",
+        "description": "The answer to a Quick Connect poll.",
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/QuickConnectState",
+            "description": "Where the caller's code stands."
+          }
+        }
+      },
+      "QuickConnectState": {
+        "type": "string",
+        "description": "Where a Quick Connect code stands.",
+        "enum": [
+          "waiting",
+          "linked",
+          "expired"
+        ]
       },
       "QuotaOverrideBody": {
         "type": "object",

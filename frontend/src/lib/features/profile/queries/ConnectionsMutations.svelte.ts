@@ -131,6 +131,23 @@ export const createConnectJellyfinMutation = () =>
 		effects: () => connectionAndPlaylists('jellyfin')
 	}));
 
+// Jellyfin Quick Connect step 1: a code the person types into Jellyfin (no
+// state change yet).
+export const createJellyfinQuickConnectMutation = () =>
+	createAppMutation(() => ({
+		effects: () => [],
+		mutationFn: () => api.v3.POST(v3('/api/v3/remotes/jellyfin/quick-connect'))
+	}));
+
+// Jellyfin Quick Connect step 2: ask whether the code was approved; the
+// backend keeps the link once it was.
+export const createJellyfinQuickConnectPollMutation = () =>
+	createAppMutation(() => ({
+		mutationFn: () => api.v3.POST(v3('/api/v3/remotes/jellyfin/quick-connect/poll')),
+		effects: (data: components['schemas']['QuickConnectPoll']) =>
+			data.state === 'linked' ? connectionAndPlaylists('jellyfin') : []
+	}));
+
 // Plex OAuth step 1: mint a pin + popup URL (no state change yet). The v3
 // start body names the popup URL `authorize_url`; the account card reads
 // `auth_url`, so the mutation maps once here.

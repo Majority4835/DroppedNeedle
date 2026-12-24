@@ -1,11 +1,11 @@
 <!--
 	Profile > Linked accounts: one media server in one row. Closed, it says
 	linked as whom, that the saved login needs signing in again, that plays
-	still go through the shared account, that a Plex sign-in is waiting, or
-	that the server is not set up here. Open: the server's link, then
-	Disconnect, or the sign-in that links the person's own account (a
-	username and password for Navidrome and Jellyfin, Plex's own page for
-	Plex); a login that needs it gets both. Navidrome's music folders sit in
+	still go through the shared account, that a Plex or Quick Connect sign-in
+	is waiting, or that the server is not set up here. Open: the server's
+	link, then Disconnect, or the sign-in that links the person's own account
+	(a username and password for Navidrome and Jellyfin, Quick Connect too for
+	Jellyfin, Plex's own page for Plex); a login that needs it gets both. Navidrome's music folders sit in
 	its row with their own Save. A server an admin has not set up says who
 	can set it up, and still lets a leftover link go.
 	The row draws from the plain status at once, then from the one that
@@ -20,6 +20,8 @@
 		createConnectJellyfinMutation,
 		createConnectNavidromeMutation,
 		createDisconnectMutation,
+		createJellyfinQuickConnectMutation,
+		createJellyfinQuickConnectPollMutation,
 		createPlexLinkPinMutation,
 		createPlexLinkPollMutation
 	} from '$lib/features/profile/queries/ConnectionsMutations.svelte';
@@ -83,6 +85,8 @@
 	const connectJellyfin = createConnectJellyfinMutation();
 	const plexPin = createPlexLinkPinMutation();
 	const plexPoll = createPlexLinkPollMutation();
+	const quickConnect = createJellyfinQuickConnectMutation();
+	const quickConnectPoll = createJellyfinQuickConnectPollMutation();
 	const disconnect = createDisconnectMutation();
 	const signIn = which === 'jellyfin' ? connectJellyfin : connectNavidrome;
 
@@ -90,6 +94,9 @@
 	let password = $state('');
 	let error = $state<string | null>(null);
 	const waiting = $derived(which === 'plex' && linkState !== 'linked' ? pendingLinks.plex : null);
+	const quickCode = $derived(
+		which === 'jellyfin' && linkState !== 'linked' ? pendingLinks.jellyfin : null
+	);
 
 	function discard() {
 		username = '';
@@ -144,6 +151,33 @@
 		return () => clearInterval(interval);
 	});
 
+	async function startQuickConnect() {
+		error = null;
+		try {
+			const { code } = await quickConnect.mutateAsync();
+			pendingLinks.setJellyfin(code);
+		} catch (e) {
+			error = failure(e, 'Could not start Quick Connect.');
+		}
+	}
+
+	// Asks Jellyfin the same way whether the code was approved.
+	$effect(() => {
+		if (quickCode === null) return;
+		const interval = setInterval(async () => {
+			try {
+				const { state } = await quickConnectPoll.mutateAsync();
+				if (state === 'waiting') return;
+				pendingLinks.setJellyfin(null);
+				if (state === 'expired') error = 'That code ran out. Get a new one to try again.';
+			} catch (e) {
+				pendingLinks.setJellyfin(null);
+				error = failure(e, 'Quick Connect failed.');
+			}
+		}, 3000);
+		return () => clearInterval(interval);
+	});
+
 	const openHref = $derived(outsideLink(server?.server_url ?? null));
 	// Only Navidrome has music folders to choose.
 	const folderCount = $derived.by(() => {
@@ -157,7 +191,7 @@
 	const chip = $derived.by(() => {
 		if (!server || !connections.data) return null;
 		if (!setUp) return null;
-		if (waiting) return { label: 'Waiting', tone: 'info' } as const;
+		if (waiting || quickCode) return { label: 'Waiting', tone: 'info' } as const;
 		if (reconnect) return { label: 'Reconnect', tone: 'warning' } as const;
 		return linkState === 'linked'
 			? ({ label: 'Linked', tone: 'success' } as const)
@@ -184,6 +218,8 @@
 			<SettingsValue quiet="Not set up on this server" />
 		{:else if waiting}
 			<SettingsValue quiet="Waiting for you to approve it on Plex" />
+		{:else if quickCode}
+			<SettingsValue quiet="Waiting for you to approve it in Jellyfin" />
 		{:else if reconnect}
 			<SettingsValue quiet="Login stopped working · sign in again" />
 		{:else if linkState === 'linked'}
@@ -235,7 +271,29 @@
 					{#if reconnect}{@render disconnectButton()}{/if}
 				</div>
 			{/if}
+		{:else if quickCode}
+			<p class="text-sm">
+				In Jellyfin, open your user menu, choose Quick Connect and type this code:
+			</p>
+			<p class="font-mono text-2xl tracking-widest" aria-label="Quick Connect code">{quickCode}</p>
+			<div>
+				<Button variant="ghost" size="sm" onclick={() => pendingLinks.setJellyfin(null)}>
+					Cancel
+				</Button>
+			</div>
 		{:else}
+			{#if which === 'jellyfin'}
+				<div>
+					<Button
+						variant="outline"
+						size="sm"
+						loading={quickConnect.isPending}
+						onclick={startQuickConnect}
+					>
+						Use Quick Connect
+					</Button>
+				</div>
+			{/if}
 			<form
 				class="flex max-w-md flex-col gap-3"
 				onsubmit={(event) => {

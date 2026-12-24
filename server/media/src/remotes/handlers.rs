@@ -30,8 +30,8 @@ use super::models::{
     FavoritesQuery, FavoritesView, FilterFacetsView, FolderResolutionView, FolderSave,
     GenreSongsQuery, HistoryPage, HistoryQuery, HubView, ImageQuery, ImportResult, InfoView,
     LinkedAccount, LinkedAccounts, LyricsQuery, LyricsView, MatchQuery, MatchView, MixQuery,
-    PageQuery, PlaylistCollection, PlaylistDetail, RandomQuery, SearchQuery, SearchResults,
-    SourceName, StatsView, TrackBrowseQuery, TrackPage,
+    PageQuery, PlaylistCollection, PlaylistDetail, QuickConnectCode, QuickConnectPoll, RandomQuery,
+    SearchQuery, SearchResults, SourceName, StatsView, TrackBrowseQuery, TrackPage,
 };
 use super::service::{RemotesFailure, RemotesService};
 use super::source::{AlbumBrowse, ArtistBrowse, TrackBrowse};
@@ -82,6 +82,8 @@ where
         .user(routes!(get_playlist_cover))
         .user(routes!(match_album))
         .user(routes!(get_connection, put_connection, delete_connection))
+        .user(routes!(start_quick_connect))
+        .user(routes!(poll_quick_connect))
         .user(routes!(get_folders, put_folders))
 }
 
@@ -817,6 +819,30 @@ pub async fn delete_connection(
 ) -> Result<Json<ConnectionStatus>, ApiError> {
     let source = parse_source(&source)?;
     reply(deps.service.disconnect(user.user_id(), source).await)
+}
+
+/// Start linking the caller's own Jellyfin account with Quick Connect: a
+/// code to type into Jellyfin. 409 when Quick Connect is off there.
+#[utoipa::path(post, tag = "remotes", path = "/api/v3/remotes/jellyfin/quick-connect",
+    operation_id = "remotes_start_quick_connect",
+    responses((status = 200, description = "The code to type into Jellyfin", body = QuickConnectCode)))]
+pub async fn start_quick_connect(
+    State(deps): State<RemotesDeps>,
+    User(user): User,
+) -> Result<Json<QuickConnectCode>, ApiError> {
+    reply(deps.service.start_quick_connect(user.user_id()).await)
+}
+
+/// Ask whether the caller's Quick Connect code was approved. An approved
+/// one links that Jellyfin account.
+#[utoipa::path(post, tag = "remotes", path = "/api/v3/remotes/jellyfin/quick-connect/poll",
+    operation_id = "remotes_poll_quick_connect",
+    responses((status = 200, description = "Where the code stands", body = QuickConnectPoll)))]
+pub async fn poll_quick_connect(
+    State(deps): State<RemotesDeps>,
+    User(user): User,
+) -> Result<Json<QuickConnectPoll>, ApiError> {
+    reply(deps.service.poll_quick_connect(user.user_id()).await)
 }
 
 /// Navidrome folder preference resolution for the caller.

@@ -58,7 +58,7 @@ pub(crate) struct E2e {
     #[allow(dead_code)]
     runtime: DbRuntime,
     /// What every bundle below is built from; its settings are `store`.
-    platform: Platform,
+    pub(crate) platform: Platform,
     bundle: ProdAuth,
     pub(crate) store: Arc<ConfigStore>,
     lastfm: String,

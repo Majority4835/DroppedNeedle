@@ -13,6 +13,7 @@ use std::sync::Arc;
 use super::app_connect::{AppConnectService, routes::DeviceVerificationAddress};
 use super::federated::MediaLinks;
 use super::federated::jellyfin_http::JellyfinHttp;
+use super::federated::jellyfin_sso::JellyfinSsoLink;
 use super::federated::oidc::OidcLogin;
 use super::federated::oidc_http::OidcHttp;
 use super::federated::plex::PlexServerIdentity;
@@ -25,6 +26,7 @@ use super::session::middleware::{CallerChecks, SessionAuth};
 use super::session::one_time_code::OneTimeCode;
 use super::session::rate_limit::RateLimiter;
 use super::session::stated::StatedAddresses;
+use super::sqlite::UserConnections;
 use super::users::UsersDeps;
 use super::users::lastfm_http::LastFmAuthHttp;
 use super::users::stores::LastFmSwitch;
@@ -198,6 +200,12 @@ impl AuthSetup {
                 OidcHttp::new(providers.oidc.clone()),
                 auth.oidc_states.clone(),
                 auth.sessions.clone(),
+                JellyfinSsoLink::new(
+                    federated.clone(),
+                    UserConnections::new(platform.db.clone(), clock.clone()),
+                    jellyfin_http.clone(),
+                    links.clone(),
+                ),
                 clock.clone(),
                 platform.events.clone(),
             ),

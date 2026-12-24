@@ -96,4 +96,43 @@ describe('a media server row on Profile', () => {
 		await page.getByRole('button', { name: 'Plex' }).click();
 		await expect.element(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
 	});
+
+	it('links Jellyfin with a Quick Connect code once it is approved', async () => {
+		let approved = false;
+		const status = () => ({
+			source: 'jellyfin' as const,
+			configured: true,
+			connected: approved,
+			link: approved ? ('linked' as const) : ('none' as const),
+			account_label: approved ? 'robin' : '',
+			server_url: null
+		});
+		fakeApi({
+			'GET /api/v3/me/connections': () => (approved ? linked('jellyfin') : { connections: [] }),
+			'GET /api/v3/remotes/{source}/connection': status,
+			'POST /api/v3/remotes/jellyfin/quick-connect': { code: '246810' },
+			'POST /api/v3/remotes/jellyfin/quick-connect/poll': () => {
+				approved = true;
+				return { state: 'linked' };
+			}
+		});
+		await renderWithQuery(
+			ProfileRowTestHarness,
+			{
+				section: 'accounts',
+				row: MediaServerRow,
+				props: { source: 'jellyfin', block: 'my-jellyfin' }
+			},
+			{ client: queryClient }
+		);
+
+		await page.getByRole('button', { name: 'Jellyfin' }).click();
+		await page.getByRole('button', { name: 'Use Quick Connect' }).click();
+		await expect.element(page.getByText('246810')).toBeVisible();
+		await expect.element(page.getByText('Waiting', { exact: true })).toBeVisible();
+		await expect
+			.element(page.getByText('Linked', { exact: true }), { timeout: 8000 })
+			.toBeVisible();
+		await expect.element(page.getByText('246810')).not.toBeInTheDocument();
+	});
 });

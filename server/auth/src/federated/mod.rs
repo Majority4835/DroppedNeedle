@@ -11,7 +11,8 @@
 //! [`oidc_http::OidcHttp`] at the issuer and endpoints the OIDC settings
 //! and discovery name, through the providers crate's OIDC client, and
 //! [`jellyfin_http::JellyfinHttp`] at the Jellyfin settings' server,
-//! through the shared outbound client, with their wire shapes in the
+//! through the shared outbound client (also for [`jellyfin_sso`], which links
+//! the Jellyfin account of a single sign-on user), with their wire shapes in the
 //! matching `*_models` module; [`plex_http::PlexTv`] through the providers
 //! crate's plex.tv client, which holds plex.tv's shapes. The integration tests point the same clients at local mock
 //! servers.
@@ -30,6 +31,7 @@
 pub mod jellyfin_http;
 pub mod jellyfin_login;
 pub mod jellyfin_models;
+pub mod jellyfin_sso;
 pub mod jwt;
 pub mod oidc;
 pub mod oidc_http;

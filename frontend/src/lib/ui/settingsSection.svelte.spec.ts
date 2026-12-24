@@ -26,7 +26,8 @@ const stored: JellyfinSettings = {
 	api_key: SECRET_MASK,
 	user_id: 'u1',
 	enabled: true,
-	login_enabled: false
+	login_enabled: false,
+	link_on_sso: false
 };
 
 const urlField = () => page.getByRole('textbox', { name: 'Server URL' });

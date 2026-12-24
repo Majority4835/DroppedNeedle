@@ -211,16 +211,20 @@ impl RemotesService {
 
     /// Remove the caller's own link, also when the server is no longer set
     /// up. The shared admin account, when there is one, keeps the server
-    /// usable.
+    /// usable. A removed Jellyfin link is remembered, so single sign-on does
+    /// not link it again.
     pub async fn disconnect(
         &self,
         user_id: &str,
         source: SourceName,
     ) -> RemotesResult<ConnectionStatus> {
-        self.resolver
-            .delete_link(user_id, source.as_str())
-            .await
-            .map_err(save_failure)?;
+        match source {
+            SourceName::Jellyfin => self.resolver.decline_link(user_id, source.as_str()).await,
+            SourceName::Navidrome | SourceName::Plex => {
+                self.resolver.delete_link(user_id, source.as_str()).await
+            }
+        }
+        .map_err(save_failure)?;
         self.connection(user_id, source, false).await
     }
 
@@ -233,7 +237,7 @@ impl RemotesService {
     }
 }
 
-fn save_failure(error: SaveError) -> RemotesFailure {
+pub(super) fn save_failure(error: SaveError) -> RemotesFailure {
     RemotesFailure::Internal(error.to_string())
 }
 

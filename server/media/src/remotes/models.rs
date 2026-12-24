@@ -540,6 +540,32 @@ impl std::fmt::Debug for ConnectionSave {
     }
 }
 
+/// A Quick Connect code for linking the caller's Jellyfin account.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct QuickConnectCode {
+    /// What the person types into Jellyfin, under Quick Connect.
+    pub code: String,
+}
+
+/// Where a Quick Connect code stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum QuickConnectState {
+    /// Nobody typed it into Jellyfin yet.
+    Waiting,
+    /// It was approved, and that account is linked now.
+    Linked,
+    /// It ran out, or none was asked for: ask for a new one.
+    Expired,
+}
+
+/// The answer to a Quick Connect poll.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct QuickConnectPoll {
+    /// Where the caller's code stands.
+    pub state: QuickConnectState,
+}
+
 /// One account the caller linked, on any service. Never carries the
 /// stored secret.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]

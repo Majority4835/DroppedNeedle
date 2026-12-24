@@ -24,6 +24,7 @@ use super::models::{
 };
 use super::navidrome::NavidromeStatsCache;
 use super::plex::PlexSectionCache;
+use super::quick_connect::QuickConnects;
 use super::source::{
     AdapterError, AlbumBrowse, ArtistBrowse, ImportSink, RemoteHandle, TrackBrowse, album_page,
     artist_page, track_page, unsupported,
@@ -152,7 +153,8 @@ pub struct RemotesService {
     plex_sections: Arc<PlexSectionCache>,
     imports: Arc<dyn ImportSink>,
     index: MbidIndex,
-    clock: Arc<dyn Clock>,
+    pub(super) clock: Arc<dyn Clock>,
+    pub(super) quick_connects: Arc<QuickConnects>,
 }
 
 impl RemotesService {
@@ -178,6 +180,7 @@ impl RemotesService {
             imports,
             index,
             clock,
+            quick_connects: Arc::default(),
         }
     }
 

@@ -31,6 +31,44 @@ pub struct UserWire {
     /// Avatar tag; another way servers say an avatar exists.
     #[serde(rename = "PrimaryImageTag", default)]
     pub primary_image_tag: Option<String>,
+    /// What the account may do; the admin's user list carries it.
+    #[serde(rename = "Policy", default)]
+    pub policy: Option<UserPolicyWire>,
+}
+
+/// The parts of a Jellyfin user's policy the single sign-on link reads.
+#[derive(Debug, Clone, Deserialize)]
+pub struct UserPolicyWire {
+    /// Whether the account runs the Jellyfin server.
+    #[serde(rename = "IsAdministrator")]
+    pub is_administrator: bool,
+    /// Whether the account is switched off.
+    #[serde(rename = "IsDisabled")]
+    pub is_disabled: bool,
+}
+
+/// A Quick Connect request, as `POST /QuickConnect/Initiate` and
+/// `GET /QuickConnect/Connect` answer it. The `Debug` impl redacts the
+/// secret, which signs in as whoever approves the code.
+#[derive(Clone, Deserialize)]
+pub struct QuickConnectWire {
+    /// Whether someone approved the code.
+    #[serde(rename = "Authenticated", default)]
+    pub authenticated: bool,
+    /// What the approved request is traded for a token with.
+    #[serde(rename = "Secret")]
+    pub secret: String,
+    /// The code a person types into Jellyfin.
+    #[serde(rename = "Code")]
+    pub code: String,
+}
+
+impl std::fmt::Debug for QuickConnectWire {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("QuickConnectWire")
+            .field("authenticated", &self.authenticated)
+            .finish_non_exhaustive()
+    }
 }
 
 impl UserWire {

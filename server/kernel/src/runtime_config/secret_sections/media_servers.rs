@@ -20,6 +20,9 @@ pub struct JellyfinConnection {
     pub enabled: bool,
     /// Jellyfin login switch.
     pub login_enabled: bool,
+    /// Link the Jellyfin account with the same username when someone signs
+    /// in with single sign-on, through Quick Connect and the API key.
+    pub link_on_sso: bool,
 }
 
 impl Default for JellyfinConnection {
@@ -30,6 +33,7 @@ impl Default for JellyfinConnection {
             user_id: String::new(),
             enabled: false,
             login_enabled: false,
+            link_on_sso: false,
         }
     }
 }

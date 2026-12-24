@@ -232,6 +232,14 @@ droppedneedle_kernel::sql! {
     /// Remove user `?1`'s link to service `?2`.
     pub(super) DELETE_LINK = "DELETE FROM user_connections \
         WHERE user_id = ?1 AND service = ?2";
+    /// Whether user `?1` has a row for service `?2`: a link, or the mark
+    /// that they removed one.
+    pub(super) LINK_KNOWN = "SELECT EXISTS (SELECT 1 FROM user_connections \
+        WHERE user_id = ?1 AND service = ?2)";
+    /// Empty and disable user `?1`'s link to service `?2`, dated `?3`: the
+    /// mark that they removed it.
+    pub(super) DECLINE_LINK = "UPDATE user_connections SET connection_data = '', enabled = 0, \
+        updated_at = ?3 WHERE user_id = ?1 AND service = ?2 AND connection_data <> ''";
     /// Remove every link holding a value sealed under the data key. A
     /// document sealed whole is walked as an empty array, because
     /// `json_tree` fails the whole statement on text that is not JSON.

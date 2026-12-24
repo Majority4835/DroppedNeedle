@@ -86,6 +86,37 @@ impl UserConnections {
             .map(|changed| changed > 0)
     }
 
+    /// Remove a link and keep a mark that the person did, so nothing links
+    /// the service for them again until they do: a disabled row with an empty
+    /// document. Answers whether a link was there.
+    pub async fn decline(&self, user_id: &str, service: &str) -> Result<bool, DbError> {
+        let (user_id, service) = (user_id.to_owned(), service.to_owned());
+        let now = self.clock.now_ms();
+        self.db
+            .write(Lane::Foreground, "auth.link.decline", move |tx| {
+                Ok::<_, DbError>(tx.execute(
+                    sql::DECLINE_LINK.text(),
+                    rusqlite::params![user_id, service, now],
+                )?)
+            })
+            .await
+            .map(|changed| changed > 0)
+    }
+
+    /// Whether the person has a link to the service, or removed one.
+    pub async fn known(&self, user_id: &str, service: &str) -> Result<bool, DbError> {
+        let (user_id, service) = (user_id.to_owned(), service.to_owned());
+        self.db
+            .read("auth.link.known", move |conn| {
+                Ok::<_, DbError>(conn.query_row(
+                    sql::LINK_KNOWN.text(),
+                    [user_id, service],
+                    |row| row.get(0),
+                )?)
+            })
+            .await
+    }
+
     /// Run one statement taking a user, a service, a document and the time.
     async fn write_link(
         &self,

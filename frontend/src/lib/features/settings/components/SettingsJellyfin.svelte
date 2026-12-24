@@ -1,7 +1,6 @@
 <!--
 	The Jellyfin connection, setup first: address, key and user, Test, then
-	its two switches, which stay locked until a Test passes unless already
-	on. The Jellyfin row on Settings > Services; the setup guide shows it with
+	its switches, which stay locked until a Test passes unless already on. The Jellyfin row on Settings > Services; the setup guide shows it with
 	its own Save.
 -->
 <script lang="ts">
@@ -56,9 +55,10 @@
 	// The switches stay locked until a test passes, unless already on.
 	const enableLocked = $derived(!section.testPassed && !section.saved?.enabled);
 	const loginLocked = $derived(!section.testPassed && !section.saved?.login_enabled);
+	const linkLocked = $derived(!section.testPassed && !section.saved?.link_on_sso);
 </script>
 
-{#snippet switches(draft: { enabled: boolean; login_enabled: boolean })}
+{#snippet switches(draft: { enabled: boolean; login_enabled: boolean; link_on_sso?: boolean })}
 	<ToggleRow
 		label="Use Jellyfin"
 		description={enableLocked
@@ -74,6 +74,14 @@
 			: 'People sign in with their Jellyfin account.'}
 		bind:checked={draft.login_enabled}
 		disabled={loginLocked}
+	/>
+	<ToggleRow
+		label="Link Jellyfin on single sign-on"
+		description={linkLocked
+			? 'Test the connection first.'
+			: 'Links the Jellyfin account with the same username. Turn it on only if people cannot choose their own username at your sign-in provider.'}
+		bind:checked={() => draft.link_on_sso ?? false, (on) => (draft.link_on_sso = on)}
+		disabled={linkLocked}
 	/>
 {/snippet}
 

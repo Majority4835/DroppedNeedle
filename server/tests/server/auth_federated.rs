@@ -1624,8 +1624,11 @@ async fn oidc_role_mapping_enforces_claims_sync_guards_and_fail_closed_userinfo(
 #[tokio::test]
 async fn a_paced_oidc_callback_keeps_its_login_state() {
     use droppedneedle_auth::federated::FederatedError;
+    use droppedneedle_auth::federated::jellyfin_http::JellyfinHttp;
+    use droppedneedle_auth::federated::jellyfin_sso::JellyfinSsoLink;
     use droppedneedle_auth::federated::oidc::{OidcConfig, OidcLogin};
     use droppedneedle_auth::federated::oidc_http::OidcHttp;
+    use droppedneedle_auth::sqlite::UserConnections;
     use droppedneedle_providers::test_support::ScriptedWire;
     use droppedneedle_providers::{ProviderEndpoints, Providers, oidc};
 
@@ -1641,6 +1644,15 @@ async fn a_paced_oidc_callback_keeps_its_login_state() {
         OidcHttp::new(providers.oidc.clone()),
         auth.oidc_states.clone(),
         auth.sessions.clone(),
+        JellyfinSsoLink::new(
+            auth.federated.clone(),
+            UserConnections::new(e2e.platform.db.clone(), e2e.platform.clock.clone()),
+            JellyfinHttp::new(
+                e2e.platform.http.same_host_redirects().clone(),
+                e2e.store.clone(),
+            ),
+            droppedneedle::bootstrap::sign_in_links(&e2e.platform),
+        ),
         Arc::new(droppedneedle_kernel::clock::SystemClock),
         droppedneedle_kernel::events::EventHub::new(),
     );
@@ -1835,6 +1847,152 @@ fn jellyfin_router(base: String) -> Router {
         .route("/Users", get(users))
 }
 
+/// A Jellyfin whose Quick Connect works: the admin's key approves a code
+/// for a user, and the approved secret signs that user in.
+fn quick_connect_router(approvals: Arc<Mutex<Vec<String>>>) -> Router {
+    type Approvals = State<Arc<Mutex<Vec<String>>>>;
+    fn is_admin(headers: &HeaderMap) -> bool {
+        let expected = format!("MediaBrowser Token=\"{JELLYFIN_ADMIN_KEY}\"");
+        headers.get("authorization").and_then(|v| v.to_str().ok()) == Some(expected.as_str())
+    }
+    async fn users(headers: HeaderMap) -> Result<Json<Value>, StatusCode> {
+        if !is_admin(&headers) {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        let user = |id: &str, name: &str, admin: bool| {
+            json!({"Id": id, "Name": name,
+                   "Policy": {"IsAdministrator": admin, "IsDisabled": false}})
+        };
+        Ok(Json(json!([
+            user("jf-jane", "Jane", false),
+            user("jf-root", "root", true),
+        ])))
+    }
+    async fn initiate() -> Json<Value> {
+        Json(json!({"Authenticated": false, "Secret": "qc-secret", "Code": "123456"}))
+    }
+    async fn authorize(
+        State(approvals): Approvals,
+        headers: HeaderMap,
+        Query(query): Query<HashMap<String, String>>,
+    ) -> Result<Json<bool>, StatusCode> {
+        if !is_admin(&headers) || query.get("code").map(String::as_str) != Some("123456") {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        let user = query.get("userId").cloned().unwrap_or_default();
+        approvals.lock().expect("approvals").push(user);
+        Ok(Json(true))
+    }
+    async fn sign_in(
+        State(approvals): Approvals,
+        Json(body): Json<Value>,
+    ) -> Result<Json<Value>, StatusCode> {
+        let approved = approvals.lock().expect("approvals").last().cloned();
+        match approved {
+            Some(id) if body["Secret"] == "qc-secret" => Ok(Json(json!({
+                "User": {"Id": id, "Name": "Jane"},
+                "AccessToken": "jf-token-qc",
+            }))),
+            _ => Err(StatusCode::UNAUTHORIZED),
+        }
+    }
+    Router::new()
+        .route("/Users", get(users))
+        .route("/QuickConnect/Initiate", post(initiate))
+        .route("/QuickConnect/Authorize", post(authorize))
+        .route("/Users/AuthenticateWithQuickConnect", post(sign_in))
+        .with_state(approvals)
+}
+
+/// With "Link Jellyfin on single sign-on" on, a sign-in links the Jellyfin
+/// account of the same username, once: a link the person removed stays
+/// removed. A username Jellyfin does not know, and one that runs the
+/// Jellyfin server while the person is no admin here, link nothing, and
+/// every one of them is signed in. With the switch off nothing is asked.
+#[tokio::test]
+async fn single_sign_on_links_the_jellyfin_account_of_the_same_username() {
+    let e2e = E2e::open("oidc-jellyfin-link").await;
+    let (issuer, mock) = role_oidc_mock(true).await;
+    e2e.store
+        .save_secret_blocking(OidcConnection {
+            enabled: true,
+            issuer,
+            client_id: OIDC_CLIENT.to_owned(),
+            client_secret: Secret::new(OIDC_SECRET),
+            scopes: "openid email profile".to_owned(),
+            redirect_uri: "http://e2e.test/api/v3/auth/oidc/callback".to_owned(),
+            ..OidcConnection::default()
+        })
+        .expect("oidc settings save");
+    let approvals = Arc::new(Mutex::new(Vec::new()));
+    let approved = || approvals.lock().expect("approvals").clone();
+    let mock_approvals = approvals.clone();
+    let mut jellyfin = JellyfinConnection {
+        jellyfin_url: serve(move |_| quick_connect_router(mock_approvals)).await,
+        api_key: Secret::new(JELLYFIN_ADMIN_KEY),
+        user_id: String::new(),
+        enabled: true,
+        login_enabled: false,
+        link_on_sso: false,
+    };
+    e2e.store
+        .save_secret_blocking(jellyfin.clone())
+        .expect("jellyfin settings save");
+
+    let script = |sub: &str, username: &str| {
+        let mut script = RoleMockScript::for_user(sub, &format!("{sub}@example.com"), sub);
+        script
+            .id_token_extra
+            .insert("preferred_username".to_owned(), json!(username));
+        script.userinfo_body["preferred_username"] = json!(username);
+        script
+    };
+    let sign_in = |sub: &'static str, username: &'static str| {
+        let (e2e, mock, script) = (&e2e, &mock, script(sub, username));
+        async move {
+            let app = e2e.router_with_fresh_buckets();
+            let body = oidc_role_login(&app, mock, script).await;
+            body["token"].as_str().expect("bearer token").to_owned()
+        }
+    };
+    let linked = |token: String| {
+        let app = e2e.router();
+        async move { linked_accounts(app, &token).await.get("jellyfin").cloned() }
+    };
+
+    // The first account is the admin; the switch is still off.
+    let owner = sign_in("owner", "jane").await;
+    assert_eq!(linked(owner).await, None);
+    assert!(approved().is_empty(), "nothing is asked while it is off");
+
+    jellyfin.link_on_sso = true;
+    e2e.store
+        .save_secret_blocking(jellyfin)
+        .expect("jellyfin settings save");
+    let stranger = sign_in("stranger", "nobody-there").await;
+    assert_eq!(linked(stranger).await, None);
+    let climber = sign_in("climber", "root").await;
+    assert_eq!(linked(climber).await, None, "a server admin's account");
+    assert!(approved().is_empty());
+
+    let jane = sign_in("jane-sub", "JANE").await;
+    assert_eq!(linked(jane.clone()).await.as_deref(), Some("Jane"));
+    assert_eq!(approved(), ["jf-jane"]);
+
+    let (status, body, _) = call(
+        e2e.router(),
+        "DELETE",
+        "/api/v3/remotes/jellyfin/connection",
+        &[("authorization", &bearer(&jane))],
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let jane = sign_in("jane-sub", "JANE").await;
+    assert_eq!(linked(jane).await, None, "a removed link stays removed");
+    assert_eq!(approved(), ["jf-jane"]);
+}
+
 #[tokio::test]
 async fn jellyfin_sign_in_links_the_media_account_and_feeds_the_import() {
     let e2e = E2e::open("jellyfin").await;
@@ -1845,6 +2003,7 @@ async fn jellyfin_sign_in_links_the_media_account_and_feeds_the_import() {
         user_id: String::new(),
         enabled: true,
         login_enabled: true,
+        link_on_sso: false,
     };
     e2e.store
         .save_secret_blocking(settings.clone())
@@ -1978,6 +2137,7 @@ async fn jellyfin_cannot_become_first_admin_while_setup_code_is_required() {
             user_id: String::new(),
             enabled: true,
             login_enabled: true,
+            link_on_sso: false,
         })
         .expect("jellyfin settings save");
     let app = e2e.router_with_fresh_buckets();
@@ -2061,6 +2221,7 @@ async fn a_jellyfin_sign_in_redirect_takes_no_password_elsewhere() {
             user_id: String::new(),
             enabled: true,
             login_enabled: true,
+            link_on_sso: false,
         })
         .expect("jellyfin settings save");
 

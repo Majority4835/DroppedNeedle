@@ -129,6 +129,15 @@ impl SqliteConnectionStore {
             .map_err(|error: DbError| error.to_string())
     }
 
+    /// Remove one user's link and remember that they did (see
+    /// [`droppedneedle_auth::sqlite::UserConnections::decline`]).
+    pub async fn decline(&self, user_id: &str, service: &str) -> Result<bool, String> {
+        self.writes
+            .decline(user_id, service)
+            .await
+            .map_err(|error: DbError| error.to_string())
+    }
+
     /// Every row for one user, ordered by service.
     pub async fn list(&self, user_id: &str) -> Result<Vec<ConnectionRow>, String> {
         let user_id = user_id.to_owned();
@@ -187,8 +196,8 @@ pub enum UserLink {
         /// Navidrome password.
         password: String,
     },
-    /// Jellyfin user session from `AuthenticateByName`. The password is
-    /// never kept.
+    /// Jellyfin user session from a password, which is never kept, or
+    /// from Quick Connect.
     Jellyfin {
         /// User-scoped access token.
         access_token: String,
@@ -880,6 +889,12 @@ impl ConnectionResolver {
         self.links.delete_link(user_id, service).await
     }
 
+    /// Remove one user's link and remember that they did. False when there
+    /// was none.
+    pub async fn decline_link(&self, user_id: &str, service: &str) -> Result<bool, SaveError> {
+        self.links.decline_link(user_id, service).await
+    }
+
     /// Every linked account the user has (see [`ConnectionLinks::list_links`]).
     pub async fn list_links(&self, user_id: &str) -> Result<Vec<LinkSummary>, ResolveError> {
         self.links.list_links(user_id).await
@@ -949,12 +964,23 @@ impl ConnectionLinks {
             .map_err(SaveError::Store)
     }
 
+    /// Remove one user's link and remember that they did. False when there
+    /// was none.
+    pub async fn decline_link(&self, user_id: &str, service: &str) -> Result<bool, SaveError> {
+        self.rows
+            .decline(user_id, service)
+            .await
+            .map_err(SaveError::Store)
+    }
+
     /// Every linked account the user has, across services. Documents that
-    /// do not open still list (with no name) so the user can unlink them.
+    /// do not open still list (with no name) so the user can unlink them;
+    /// the empty ones only say a link was removed.
     pub async fn list_links(&self, user_id: &str) -> Result<Vec<LinkSummary>, ResolveError> {
         let rows = self.rows.list(user_id).await.map_err(ResolveError::Store)?;
         Ok(rows
             .into_iter()
+            .filter(|row| !row.data.is_empty())
             .map(|row| LinkSummary {
                 username: self.document_username(&row.data),
                 service: row.service,

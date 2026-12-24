@@ -22,6 +22,7 @@
 //! Payloads decode into the typed shapes in [`super::jellyfin_models`]; a
 //! payload missing an item id is an upstream error, not an empty item.
 
+use droppedneedle_auth::federated::jellyfin_login::emby_auth_header;
 use serde::de::DeserializeOwned;
 
 use super::source::{AdapterError, AlbumBrowse, ArtistBrowse, RemotePage, TrackBrowse};
@@ -62,7 +63,7 @@ impl std::fmt::Debug for JellyfinAdapter {
     }
 }
 
-/// A Jellyfin user session from `AuthenticateByName`. The `Debug` impl
+/// A Jellyfin user session from a password or Quick Connect. The `Debug` impl
 /// redacts the token.
 pub struct JellyfinSession {
     /// Jellyfin-side user id.
@@ -641,21 +642,32 @@ impl JellyfinAdapter {
         username: &str,
         password: &str,
     ) -> Result<JellyfinSession, AdapterError> {
+        let endpoint = "/Users/AuthenticateByName";
+        let body = serde_json::json!({ "Username": username, "Pw": password });
+        Self::session(client, base_url, device_id, endpoint, &body, username).await
+    }
+
+    /// Trade what `body` carries for a user session at `endpoint`.
+    /// `fallback_name` names the user when the answer does not.
+    pub(super) async fn session(
+        client: &reqwest::Client,
+        base_url: &str,
+        device_id: &str,
+        endpoint: &str,
+        body: &serde_json::Value,
+        fallback_name: &str,
+    ) -> Result<JellyfinSession, AdapterError> {
         let base_url = base_url.trim_end_matches('/');
         if base_url.is_empty() {
             return Err(AdapterError::NotConfigured);
         }
-        let header = format!(
-            "MediaBrowser Client=\"DroppedNeedle\", Device=\"DroppedNeedle\", DeviceId=\"{device_id}\", Version=\"1.4.0\""
-        );
-        let endpoint = "/Users/AuthenticateByName";
         let http = RemoteHttp::new(client.clone(), SourceName::Jellyfin, None);
         let request = client
             .post(RemoteHttp::url(base_url, endpoint)?)
             .header("Accept", "application/json")
             .header("Content-Type", "application/json")
-            .header("Authorization", header)
-            .body(serde_json::json!({ "Username": username, "Pw": password }).to_string());
+            .header("Authorization", emby_auth_header(device_id))
+            .body(body.to_string());
         let result: AuthenticationResult = http.send(endpoint, request).await?.json().await?;
         if result.user.id.is_empty() || result.access_token.is_empty() {
             return Err(AdapterError::Api(
@@ -663,7 +675,7 @@ impl JellyfinAdapter {
             ));
         }
         Ok(JellyfinSession {
-            user_name: result.user.name.unwrap_or_else(|| username.to_owned()),
+            user_name: result.user.name.unwrap_or_else(|| fallback_name.to_owned()),
             user_id: result.user.id,
             access_token: result.access_token,
         })

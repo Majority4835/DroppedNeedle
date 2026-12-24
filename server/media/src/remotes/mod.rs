@@ -45,6 +45,7 @@ pub mod playlist_sync;
 pub mod plex;
 pub mod plex_models;
 pub mod presence_feed;
+mod quick_connect;
 pub mod reader;
 pub mod refresh;
 pub mod service;

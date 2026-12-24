@@ -29,6 +29,7 @@ use droppedneedle_kernel::runtime_config::secret_sections::{
     MAX_OIDC_ROLE_CLAIM_SEGMENTS, is_valid_oidc_role_claim,
 };
 
+use super::jellyfin_sso::JellyfinSsoLink;
 use super::jwt::{IdTokenError, IdTokenRules, verify_id_token};
 use super::oidc_http::{OidcHttp, UserinfoOutcome};
 use super::users::{
@@ -242,6 +243,7 @@ pub struct OidcLogin {
     states: OidcStates,
     exchanges: OidcExchangeCodes,
     sessions: Sessions,
+    jellyfin: JellyfinSsoLink,
     clock: Arc<dyn Clock>,
     events: EventHub,
 }
@@ -253,14 +255,15 @@ impl std::fmt::Debug for OidcLogin {
 }
 
 impl OidcLogin {
-    /// Build the service; `clock` dates the id token checks and expires
-    /// the exchange codes, and `events` notifies a user when OIDC role sync
+    /// Build the service; `jellyfin` links the person's Jellyfin account,
+    /// `clock` dates the id token checks and expires the exchange codes, and `events` notifies a user when OIDC role sync
     /// changes their role.
     pub fn new(
         users: FederatedUsers,
         idp: OidcHttp,
         states: OidcStates,
         sessions: Sessions,
+        jellyfin: JellyfinSsoLink,
         clock: Arc<dyn Clock>,
         events: EventHub,
     ) -> Self {
@@ -270,6 +273,7 @@ impl OidcLogin {
             states,
             exchanges: OidcExchangeCodes::new(clock.clone()),
             sessions,
+            jellyfin,
             clock,
             events,
         }
@@ -414,6 +418,9 @@ impl OidcLogin {
                 }),
             );
         }
+        self.jellyfin
+            .link(&user, raw.preferred_username.as_deref())
+            .await;
         let raw_token = self.sessions.issue_session(&user.id, user_agent).await?;
         let exchange_code = generate_state()?;
         self.exchanges.store(&exchange_code, &user.id, &raw_token)?;

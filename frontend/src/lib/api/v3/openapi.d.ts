@@ -9236,6 +9236,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v3/remotes/jellyfin/quick-connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start linking the caller's own Jellyfin account with Quick Connect: a
+         *     code to type into Jellyfin. 409 when Quick Connect is off there.
+         */
+        post: operations["remotes_start_quick_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v3/remotes/jellyfin/quick-connect/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask whether the caller's Quick Connect code was approved. An approved
+         *     one links that Jellyfin account.
+         */
+        post: operations["remotes_poll_quick_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v3/remotes/navidrome/folders": {
         parameters: {
             query?: never;
@@ -22049,6 +22089,12 @@ export interface components {
              */
             jellyfin_url: string;
             /**
+             * @description Link the Jellyfin account with the same username when someone signs
+             *     in with single sign-on, through Quick Connect and the API key.
+             * @default false
+             */
+            link_on_sso: boolean;
+            /**
              * @description Jellyfin login switch.
              * @default false
              */
@@ -29341,6 +29387,21 @@ export interface components {
             /** @description Job kinds with queued, running or failed jobs, in kind order. */
             queues: components["schemas"]["QueueDepthView"][];
         };
+        /** @description A Quick Connect code for linking the caller's Jellyfin account. */
+        QuickConnectCode: {
+            /** @description What the person types into Jellyfin, under Quick Connect. */
+            code: string;
+        };
+        /** @description The answer to a Quick Connect poll. */
+        QuickConnectPoll: {
+            /** @description Where the caller's code stands. */
+            state: components["schemas"]["QuickConnectState"];
+        };
+        /**
+         * @description Where a Quick Connect code stands.
+         * @enum {string}
+         */
+        QuickConnectState: "waiting" | "linked" | "expired";
         /**
          * @description Per-user quota overrides. `None` fields inherit the global download-policy
          *     defaults; an all-`None` body clears the row back to pure inherit.
@@ -63478,6 +63539,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    remotes_start_quick_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The code to type into Jellyfin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickConnectCode"];
+                };
+            };
+        };
+    };
+    remotes_poll_quick_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the code stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickConnectPoll"];
                 };
             };
         };

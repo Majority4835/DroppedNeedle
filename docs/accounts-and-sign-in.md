@@ -114,6 +114,15 @@ Turn on **Allow login with Plex** on the Plex page (with a valid `http://` or `h
 - Plex sends the user to plex.tv to approve the sign-in, then verifies that the account has access to the configured Plex server. Only accounts that can reach that server get in, and if DroppedNeedle cannot reach the server to check, nobody gets in until it can.
 - Plex login always requires a valid `http://` or `https://` Plex URL (with no credentials, query, or fragment) and a Plex token under Settings > Services > Plex, even when **Enable Plex integration** itself is switched off. Saving **Allow login with Plex** without both is refused, and if an older database already carried the switch without a valid URL and token, Plex sign-in stays off until both are set.
 
+To link a Jellyfin account without typing its password, open Profile > Linked accounts > Jellyfin and press **Use Quick Connect**. DroppedNeedle shows a code; type it in Jellyfin under your user menu > Quick Connect, and the account links within a few seconds. Quick Connect must be on in Jellyfin (Dashboard > General).
+
+People who use single sign-on can have it done for them: turn on **Link Jellyfin on single sign-on** under Settings > Services > Jellyfin. As someone signs in through your provider, the Jellyfin account with the same username is linked to theirs.
+
+- The username is the provider's `preferred_username`, compared whole and without regard to case. **Turn this on only if people cannot choose or change their own username at the provider**: whoever can call themselves `jane` there gets Jane's Jellyfin account linked.
+- It needs the server's Jellyfin URL and API key, and Quick Connect on in Jellyfin: DroppedNeedle asks for a code and approves it with the API key, so no password is involved.
+- A disabled Jellyfin account, one already linked to somebody else here, and a Jellyfin administrator's account (unless the person is an admin here too) are never linked by it.
+- A link somebody has, or removed, is left as it is. If Jellyfin does not answer within a few seconds the person is signed in without the link, and the next sign-in tries again.
+
 Either way the user's own media account is linked for playback, so plays count for them without extra setup. Admins can also pre-create accounts for everyone on the media server from Settings > Users > Import; those people then sign in with Plex or Jellyfin and land in their account.
 
 ## Scripts and the API
