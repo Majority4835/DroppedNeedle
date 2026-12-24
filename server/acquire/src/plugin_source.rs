@@ -89,12 +89,47 @@ pub struct ReleasePolicy {
     pub manual_min: f64,
 }
 
-/// Quarantine identity for one plugin result: its payload, or the
-/// normalised title plus size in MB when it has none.
+/// What a payload says its release is.
+enum PayloadIdentity {
+    /// The payload names the release, or its hash does.
+    Named(String),
+    /// Nothing, or a torrent known only by a link.
+    Unnamed,
+}
+
+/// Reads a plugin payload. A torrent is known by its info hash, never by its
+/// download link: a search proxy such as Prowlarr writes a new link into
+/// every answer, so the same torrent never has the same payload twice.
+fn payload_identity(payload: &str) -> PayloadIdentity {
+    #[derive(serde::Deserialize)]
+    struct Torrent {
+        info_hash: String,
+        #[serde(default)]
+        magnet_url: String,
+    }
+    let payload = payload.trim();
+    if payload.is_empty() {
+        return PayloadIdentity::Unnamed;
+    }
+    let Ok(torrent) = serde_json::from_str::<Torrent>(payload) else {
+        return PayloadIdentity::Named(payload.to_owned());
+    };
+    let hash = torrent.info_hash.trim().to_ascii_lowercase();
+    // Hex SHA-1 or SHA-256, or base32 SHA-1.
+    if matches!(hash.len(), 32 | 40 | 64) && hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return PayloadIdentity::Named(format!("infohash:{hash}"));
+    }
+    match torrent.magnet_url.trim() {
+        "" => PayloadIdentity::Unnamed,
+        magnet => PayloadIdentity::Named(magnet.to_owned()),
+    }
+}
+
+/// Identity for one plugin result: the one its payload gives, or the
+/// normalised title plus size in MB when that gives none.
 pub fn release_identity(release: &PluginSearchResult) -> String {
-    let payload = release.payload.trim();
-    if !payload.is_empty() {
-        return payload.to_owned();
+    if let PayloadIdentity::Named(identity) = payload_identity(&release.payload) {
+        return identity;
     }
     let title = release
         .title
@@ -103,6 +138,15 @@ pub fn release_identity(release: &PluginSearchResult) -> String {
         .join(" ")
         .to_lowercase();
     format!("{title}\u{1f}{}", release.size_bytes.max(0) / (1024 * 1024))
+}
+
+/// A pinned identity as releases are known today: a pin saved before
+/// torrents were told apart by hash holds the whole payload.
+fn pinned_identity(saved: String) -> String {
+    match payload_identity(&saved) {
+        PayloadIdentity::Named(identity) => identity,
+        PayloadIdentity::Unnamed => saved,
+    }
 }
 
 /// What the `youtube` plugin's client is handed for a video a person chose:
@@ -498,6 +542,7 @@ impl PluginDownloadSource {
             self.policy.usenet.policy_revision,
         )
         .await
+            && let identity = pinned_identity(identity)
             && (task.picked_by_person || !skipped.blocks(&identity))
         {
             // The release a person picked from a manual search, found
@@ -743,6 +788,55 @@ mod tests {
             quality_tier: tier.to_owned(),
             ..PluginSearchResult::default()
         }
+    }
+
+    /// Two searches give one torrent two links, and it is still one release.
+    #[test]
+    fn a_torrent_keeps_its_identity_when_its_link_changes() {
+        const HASH: &str = "DD8255ECDC7CA55FB0BBF81323D87062DB1F6D1C";
+        let torrent = |link: &str, hash: &str| PluginSearchResult {
+            payload: serde_json::json!({
+                "download_url": link, "info_hash": hash, "magnet_url": ""
+            })
+            .to_string(),
+            ..release("Album", 1.0, "lossless")
+        };
+        let first = torrent("http://prowlarr/8/download?link=one", HASH);
+        let again = torrent(
+            "http://prowlarr/8/download?link=two",
+            &HASH.to_ascii_lowercase(),
+        );
+        assert_eq!(release_identity(&first), release_identity(&again));
+        // A pin an older version saved holds the whole payload, and one saved
+        // today reads back as it is.
+        let identity = release_identity(&first);
+        assert_eq!(pinned_identity(first.payload.clone()), identity);
+        assert_eq!(pinned_identity(identity.clone()), identity);
+        assert_ne!(
+            identity,
+            release_identity(&torrent(
+                "http://prowlarr/8/download?link=one",
+                &"a".repeat(40)
+            ))
+        );
+
+        // An indexer that gives no hash: the title and size stay the same.
+        for hash in ["", "unknown"] {
+            let one = torrent("http://prowlarr/10/download?link=one", hash);
+            let mut two = torrent("http://prowlarr/10/download?link=two", hash);
+            assert_eq!(release_identity(&one), release_identity(&two));
+            assert_eq!(
+                pinned_identity(release_identity(&one)),
+                release_identity(&two)
+            );
+            two.size_bytes *= 2;
+            assert_ne!(release_identity(&one), release_identity(&two));
+        }
+
+        // Any other plugin's payload is its own identity, as before.
+        let mut other = release("Album", 1.0, "lossless");
+        other.payload = "opaque".to_owned();
+        assert_eq!(release_identity(&other), "opaque");
     }
 
     /// Plugin releases are scored inside the release policy: a listed file
