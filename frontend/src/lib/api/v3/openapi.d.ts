@@ -23335,6 +23335,11 @@ export interface components {
              * @default []
              */
             rules: components["schemas"]["LibraryPathRule"][];
+            /**
+             * @description The season the root is for: its music is in the library only while
+             *     that season is on. `None` keeps it in all year.
+             */
+            season?: null | components["schemas"]["LibrarySeason"];
         };
         /** @description Native automatic-scan schedule. */
         LibraryScanSchedule: {
@@ -23364,6 +23369,11 @@ export interface components {
             /** @description Server-local timezone label for the daily-scan picker. */
             server_timezone: string;
         };
+        /**
+         * @description The time of year a season library is for.
+         * @enum {string}
+         */
+        LibrarySeason: "christmas" | "winter";
         /** @description Typed library settings: roots, policies, staging, naming, AcoustID. */
         LibrarySettings: {
             /**
@@ -23422,6 +23432,11 @@ export interface components {
              * @default
              */
             staging_path: string;
+            /**
+             * @description When winter is, for the roots of that season.
+             * @default december_to_february
+             */
+            winter: components["schemas"]["WinterMonths"];
         };
         /**
          * @description GET view of the library settings: the settings (AcoustID key masked)
@@ -35867,6 +35882,11 @@ export interface components {
          * @enum {string}
          */
         WindowOperator: "in_last" | "not_in_last";
+        /**
+         * @description The three months winter is.
+         * @enum {string}
+         */
+        WinterMonths: "december_to_february" | "june_to_august";
         /**
          * @description What the work does to the library.
          * @enum {string}

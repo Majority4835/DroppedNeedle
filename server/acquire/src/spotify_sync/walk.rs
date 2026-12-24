@@ -860,10 +860,14 @@ impl SpotifySync {
             auto_download_artist: false,
             made_from: None,
         };
-        RequestsService::new(&self.requests)
+        match RequestsService::new(&self.requests)
             .request_album_granted(owner, &intake)
-            .await?;
-        Ok(Filed::Now(FiledKind::Album, group.to_owned()))
+            .await
+        {
+            Ok(_) => Ok(Filed::Now(FiledKind::Album, group.to_owned())),
+            Err(RequestsError::AlreadyInLibrary) => Ok(Filed::Before),
+            Err(error) => Err(error),
+        }
     }
 
     /// Ask for `song` alone on album `group`, titled `album_name`, unless it

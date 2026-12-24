@@ -1164,7 +1164,8 @@ impl LiveRadio {
         request: &RadioPlanRequest,
     ) -> Result<RadioPlanResponse, RadioFailure> {
         let count = usize::try_from(request.count).unwrap_or(30);
-        let exclude = plan::station_keys(&request.station_tracks);
+        let mut exclude = plan::station_keys(&request.station_tracks);
+        exclude.extend(self.tracks.season_resting().await.map_err(store)?);
         let hybrid = request.mode == RadioMode::Hybrid;
         let unowned = hybrid && self.plays_unowned()?;
         let library_only = hybrid && !unowned;

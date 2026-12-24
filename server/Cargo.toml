@@ -173,6 +173,7 @@ tokio = { version = "1", features = ["test-util"] }
 flate2.workspace = true
 hex.workspace = true
 image.workspace = true
+jiff.workspace = true
 md5.workspace = true
 lofty.workspace = true
 regex = { workspace = true, features = ["default"] }

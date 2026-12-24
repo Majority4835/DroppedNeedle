@@ -64,6 +64,7 @@ pub mod retention;
 pub mod reviews;
 pub mod scan;
 pub mod scans;
+pub mod seasons;
 pub mod service;
 pub mod settings;
 pub mod settings_models;

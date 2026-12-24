@@ -94,8 +94,10 @@ droppedneedle_kernel::sql! {
          AND (:with_candidates = 0 OR json_array_length(r.candidates_json) > 0)";
     pub(super) fragment LIFT_EXCLUSIONS = "UPDATE local_tracks SET manual_excluded = 0, \
              availability = CASE WHEN availability = 'excluded' AND applied_policy <> 'excluded' \
+                              AND season_resting = 0 \
                             THEN 'indexed' ELSE availability END, \
-             excluded_at = CASE WHEN applied_policy = 'excluded' THEN excluded_at ELSE NULL END, \
+             excluded_at = CASE WHEN applied_policy = 'excluded' OR season_resting = 1 \
+                            THEN excluded_at ELSE NULL END, \
              row_revision = row_revision + 1 \
              WHERE manual_excluded = 1 AND ";
     /// Lift the exclusions review `?1` recorded. Both parameters are always bound; each scope uses the one it needs.

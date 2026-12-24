@@ -305,7 +305,8 @@ droppedneedle_kernel::sql! {
     pub(super) SHARED_CATALOG_REVISION = "SELECT COALESCE((SELECT value FROM library_catalog_revision WHERE singleton = 1), 0)";
     pub(super) LOAD_CATALOG_MAP = "SELECT relative_path, id, stat_revision, stat_revision_kind, file_size_bytes, \
          file_mtime_ns, tags_read_at FROM local_tracks \
-         WHERE root_id = ?1 AND (availability = 'indexed' OR manual_excluded = 1)";
+         WHERE root_id = ?1 AND (availability = 'indexed' OR manual_excluded = 1 \
+           OR season_resting = 1)";
     pub(super) PINNED_ALBUM_STILL_FITS = "SELECT EXISTS(SELECT 1 FROM local_albums WHERE id = ?1 \
                  AND retired_into_album_id IS NULL AND title_folded = ?2 \
                  AND COALESCE(album_artist_name_folded, '') = ?3)";
@@ -457,9 +458,11 @@ droppedneedle_kernel::sql! {
          album_title_provenance = excluded.album_title_provenance, \
          album_artist_provenance = excluded.album_artist_provenance, \
          row_revision = local_tracks.row_revision + 1, \
-         availability = CASE WHEN local_tracks.manual_excluded = 1 THEN 'excluded' \
+         availability = CASE WHEN local_tracks.manual_excluded = 1 \
+             OR local_tracks.season_resting = 1 THEN 'excluded' \
            ELSE 'indexed' END, missing_at = NULL, \
          excluded_at = CASE WHEN local_tracks.manual_excluded = 1 \
+             OR local_tracks.season_resting = 1 \
            THEN COALESCE(local_tracks.excluded_at, excluded.tags_read_at) END";
     pub(super) TRACK_AND_ALBUM_AT_PATH = "SELECT id, local_album_id FROM local_tracks WHERE root_id = ?1 AND relative_path = ?2";
     pub(super) WRITE_EDITION_TAGS = "INSERT INTO local_track_edition_tags (local_track_id, media, barcode, catalog_number, \

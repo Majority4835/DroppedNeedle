@@ -97,4 +97,27 @@ describe('LibraryRootPolicyEditor', () => {
 			restoreRandomUuid();
 		}
 	});
+
+	it('sets and clears the season a folder is for', async () => {
+		const onchange = vi.fn();
+		const root = {
+			id: 'root-1',
+			path: '/music-christmas',
+			label: 'Christmas music',
+			policy: 'automatic' as const,
+			rules: []
+		};
+		const { rerender } = await render(LibraryRootPolicyEditor, {
+			props: { roots: [root], onchange }
+		});
+		const season = page.getByRole('combobox', { name: 'In the library', exact: true });
+		await expect.element(season).toHaveValue('all_year');
+		await season.selectOptions('christmas');
+		expect(onchange).toHaveBeenLastCalledWith([{ ...root, season: 'christmas' }]);
+
+		await rerender({ roots: [{ ...root, season: 'christmas' as const }], onchange });
+		await expect.element(page.getByText('In the library in December only.')).toBeVisible();
+		await season.selectOptions('all_year');
+		expect(onchange).toHaveBeenLastCalledWith([{ ...root, season: null }]);
+	});
 });

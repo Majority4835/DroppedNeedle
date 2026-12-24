@@ -22,6 +22,38 @@ pub enum IdentificationPolicy {
     Excluded,
 }
 
+/// The time of year a season library is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LibrarySeason {
+    /// December.
+    Christmas,
+    /// The three months [`WinterMonths`] names.
+    Winter,
+}
+
+impl LibrarySeason {
+    /// Whether the season is on in `month` (1 to 12).
+    pub fn is_on(self, month: i8, winter: WinterMonths) -> bool {
+        match (self, winter) {
+            (Self::Christmas, _) => month == 12,
+            (Self::Winter, WinterMonths::DecemberToFebruary) => matches!(month, 12 | 1 | 2),
+            (Self::Winter, WinterMonths::JuneToAugust) => matches!(month, 6..=8),
+        }
+    }
+}
+
+/// The three months winter is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WinterMonths {
+    /// December to February, north of the equator.
+    #[default]
+    DecemberToFebruary,
+    /// June to August, south of it.
+    JuneToAugust,
+}
+
 /// One path-policy rule inside a root.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default, ToSchema)]
 #[serde(default)]
@@ -48,6 +80,10 @@ pub struct LibraryRoot {
     pub policy: IdentificationPolicy,
     /// Path rules.
     pub rules: Vec<LibraryPathRule>,
+    /// The season the root is for: its music is in the library only while
+    /// that season is on. `None` keeps it in all year.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub season: Option<LibrarySeason>,
 }
 
 impl Default for LibraryRoot {
@@ -58,6 +94,7 @@ impl Default for LibraryRoot {
             label: String::new(),
             policy: IdentificationPolicy::Automatic,
             rules: Vec::new(),
+            season: None,
         }
     }
 }
@@ -95,6 +132,8 @@ pub struct TypedLibrary {
     /// Whether imports move recognized sidecar files alongside imported tracks
     /// when automatic management is off for the destination folder.
     pub import_move_sidecars: bool,
+    /// When winter is, for the roots of that season.
+    pub winter: WinterMonths,
 }
 
 impl Default for TypedLibrary {
@@ -110,6 +149,7 @@ impl Default for TypedLibrary {
             import_embed_artwork: false,
             import_external_cover: false,
             import_move_sidecars: true,
+            winter: WinterMonths::default(),
         }
     }
 }

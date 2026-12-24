@@ -1,7 +1,7 @@
 //! Intake: album, track, batch and follow asks. Winners record and
 //! maybe dispatch; duplicate asks attach to the live row.
 
-use super::held_add::{add_held_albums, all_held};
+use super::held_add::{add_held_albums, all_held, rests_for_season};
 use super::recovery::Revived;
 use super::{Dispatched, RequestsService, dispatch_fault, fresh_record, stored_dispatch};
 use crate::dispatch::{DispatchError, DispatchOrigin};
@@ -471,6 +471,9 @@ impl RequestsService {
         if !granted && let Some(answer) = self.answer_held_album(principal, &mbid).await? {
             return Ok(answer);
         }
+        if granted && rests_for_season(&self.library, RequestKind::Album, &mbid).await? {
+            return Err(RequestsError::AlreadyInLibrary);
+        }
         let now = self.now_epoch();
         // Intake treats the submitted id as canonical and
         // requires real names up front.
@@ -660,6 +663,9 @@ impl RequestsService {
         // ask adds nothing; its link to the file brings the album.
         if let Some(answer) = self.answer_held_song(principal, &mbid, granted).await? {
             return Ok(answer);
+        }
+        if granted && rests_for_season(&self.library, RequestKind::Track, &mbid).await? {
+            return Err(RequestsError::AlreadyInLibrary);
         }
         let now = self.now_epoch();
 

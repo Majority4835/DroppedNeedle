@@ -756,6 +756,10 @@ const SHIPPED: &[(&str, &str)] = &[
         "0242_playlist_missing_album_index.sql",
         "dfa08680ec8494f54ffcf71aa3f174c75ede4b3e036808b67de3f2abf4811a27",
     ),
+    (
+        "0243_season_resting.sql",
+        "b4d85c1bff26de326271ef2e08b13513f589faefe832c19e341bbe34ecc58ccb",
+    ),
 ];
 
 /// 0232 adds `local_albums.indexed_track_count`, backfills it from indexed
@@ -10653,6 +10657,7 @@ const GUARDED_SCAN_TABLES: &[(&str, &[&str], &[Allowlist])] = &[
             VIEW_TRACK_WALKS,
             TRACK_ROOT_LONG_READS,
             TRACK_ROOT_ADMIN_READS,
+            TRACK_SEASON_READS,
             TRACK_WRITE_BREAKS,
         ],
     ),
@@ -10710,6 +10715,18 @@ const TRACK_ROOT_ADMIN_READS: &[&str] = &[
     "droppedneedle_library::management::sql::OVERVIEW_RULED_ALBUMS",
     "droppedneedle_library::management::sql::OVERVIEW_RULED_ALBUM_TRACKS",
     "droppedneedle_library::management::sql::ACTIVATION_PREFLIGHT_ALBUMS",
+];
+
+/// Season libraries. The season loop's Bulk write looks through a folder
+/// whose season is off, at most 500 tracks a time, for tracks still in the
+/// library. The others walk the partial index of resting tracks, which
+/// holds the season folders' tracks alone.
+const TRACK_SEASON_READS: &[&str] = &[
+    "droppedneedle_library::sql::INDEXED_IN_SEASON_ROOT",
+    "droppedneedle_library::sql::RESTING_IN_SEASON",
+    "droppedneedle_catalog::discover::radio::sql::SEASON_RESTING",
+    "droppedneedle_acquire::requests::sql::RECORDING_RESTS_FOR_SEASON",
+    "droppedneedle_acquire::requests::sql::ALBUM_RESTS_FOR_SEASON",
 ];
 
 /// Known contract break, logged to fix: the removed-root cleanup's

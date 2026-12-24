@@ -317,6 +317,7 @@ pub fn normalize(settings: &TypedLibrary) -> Result<TypedLibrary, SettingsError>
             label,
             policy: root.policy,
             rules,
+            season: root.season,
         });
     }
 
@@ -331,6 +332,7 @@ pub fn normalize(settings: &TypedLibrary) -> Result<TypedLibrary, SettingsError>
         import_embed_artwork: settings.import_embed_artwork,
         import_external_cover: settings.import_external_cover,
         import_move_sidecars: settings.import_move_sidecars,
+        winter: settings.winter,
     })
 }
 
@@ -1213,6 +1215,7 @@ pub fn with_restored_roots(
             label,
             policy: IdentificationPolicy::Automatic,
             rules: Vec::new(),
+            season: None,
         });
     }
     Ok(settings)

@@ -714,6 +714,7 @@ dependencies = [
  "hex",
  "hmac",
  "image",
+ "jiff",
  "libc",
  "lofty",
  "md5",

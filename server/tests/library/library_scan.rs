@@ -2038,6 +2038,7 @@ async fn overlapping_roots_index_a_shared_file_once() {
         label: id.to_owned(),
         policy,
         rules: Vec::new(),
+        season: None,
     };
     let warnings = |music: IdentificationPolicy| {
         droppedneedle_library::policy::availability_warnings(&TypedLibrary {

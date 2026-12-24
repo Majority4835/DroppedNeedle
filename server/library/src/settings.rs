@@ -324,6 +324,7 @@ fn with_root(mut settings: TypedLibrary, root: &LibraryRoot) -> Result<TypedLibr
         label,
         policy: stored_policy(root.policy),
         rules: Vec::new(),
+        season: None,
     });
     library_policy::normalize(&settings).map_err(|error| match error {
         SettingsError::InvalidInput { message } | SettingsError::Conflict { message } => {

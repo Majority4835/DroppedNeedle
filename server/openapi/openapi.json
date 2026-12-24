@@ -72591,6 +72591,17 @@
             },
             "description": "Path rules.",
             "default": []
+          },
+          "season": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LibrarySeason"
+              }
+            ],
+            "description": "The season the root is for: its music is in the library only while\nthat season is on. `None` keeps it in all year."
           }
         }
       },
@@ -72642,6 +72653,14 @@
           }
         ],
         "description": "GET payload: the persisted schedule plus the server's timezone label, so\nthe UI can show what \"daily at HH:MM\" is relative to, and when the last\nscan finished, from the scan history. Both are computed per request and\nnever persisted."
+      },
+      "LibrarySeason": {
+        "type": "string",
+        "description": "The time of year a season library is for.",
+        "enum": [
+          "christmas",
+          "winter"
+        ]
       },
       "LibrarySettings": {
         "type": "object",
@@ -72699,6 +72718,15 @@
             "type": "string",
             "description": "Staging path.",
             "default": ""
+          },
+          "winter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WinterMonths"
+              }
+            ],
+            "description": "When winter is, for the roots of that season.",
+            "default": "december_to_february"
           }
         }
       },
@@ -101458,6 +101486,14 @@
         "enum": [
           "in_last",
           "not_in_last"
+        ]
+      },
+      "WinterMonths": {
+        "type": "string",
+        "description": "The three months winter is.",
+        "enum": [
+          "december_to_february",
+          "june_to_august"
         ]
       },
       "WorkEffect": {

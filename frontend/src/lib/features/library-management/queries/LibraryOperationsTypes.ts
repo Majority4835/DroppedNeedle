@@ -26,6 +26,8 @@ export type RepairFindingListResponse = Schemas['RepairFindingListView'];
 
 export type LibraryIdentificationPolicy = Schemas['IdentificationPolicy'];
 export type LibraryRootSettings = Schemas['LibraryRoot'];
+export type LibrarySeason = Schemas['LibrarySeason'];
+export type WinterMonths = Schemas['WinterMonths'];
 export type TypedLibrarySettings = Schemas['LibrarySettings'];
 export type TargetLibrarySettingsResponse = Schemas['LibrarySettingsResponse'];
 

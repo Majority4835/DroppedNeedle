@@ -11,7 +11,8 @@
 	import type {
 		LibraryIdentificationPolicy,
 		LibraryPolicyTreeNode,
-		LibraryRootSettings
+		LibraryRootSettings,
+		LibrarySeason
 	} from '$lib/features/library-management/queries/LibraryOperationsTypes';
 
 	interface Props {
@@ -45,6 +46,25 @@
 		{ value: 'excluded', label: 'Excluded' }
 	];
 
+	/** A folder's season; 'all_year' is a folder without one. */
+	type Season = LibrarySeason | 'all_year';
+	const SEASON_OPTIONS: { value: Season; label: string }[] = [
+		{ value: 'all_year', label: 'All year' },
+		{ value: 'christmas', label: 'Christmas (December)' },
+		{ value: 'winter', label: 'Winter' }
+	];
+	const seasonCopy: Record<Season, string> = {
+		all_year: 'Always in the library.',
+		christmas:
+			'In the library in December only. Files, plays and ratings stay the rest of the year.',
+		winter: 'In the library in winter only. Files, plays and ratings stay the rest of the year.'
+	};
+	let newRootSeason = $state<Season>('all_year');
+
+	function setSeason(id: string, season: Season): void {
+		updateRoot(id, (root) => ({ ...root, season: season === 'all_year' ? null : season }));
+	}
+
 	function updateRoot(
 		id: string,
 		update: (root: LibraryRootSettings) => LibraryRootSettings
@@ -61,12 +81,14 @@
 				path: newRootPath.trim(),
 				label: newRootLabel.trim(),
 				policy: newRootPolicy,
-				rules: []
+				rules: [],
+				season: newRootSeason === 'all_year' ? null : newRootSeason
 			}
 		]);
 		newRootPath = '';
 		newRootLabel = '';
 		newRootPolicy = 'automatic';
+		newRootSeason = 'all_year';
 		rootOpen = false;
 	}
 
@@ -159,23 +181,32 @@
 							'-'} on disk
 					</p>
 				</div>
-				<label class="grid gap-1 text-xs">
-					<span>Default policy</span>
-					<select
-						class="select select-sm"
-						value={root.policy}
-						onchange={(event) =>
-							updateRoot(root.id, (value) => ({
-								...value,
-								policy: event.currentTarget.value as LibraryIdentificationPolicy
-							}))}
-					>
-						<option value="local_metadata">Local metadata</option><option value="automatic">
-							Automatic identification
-						</option><option value="excluded">Excluded</option>
-					</select>
-					<span class="mt-1 text-xs text-muted">{policyCopy[root.policy]}</span>
-				</label>
+				<div class="grid gap-3">
+					<label class="grid gap-1 text-xs">
+						<span>Default policy</span>
+						<select
+							class="select select-sm"
+							value={root.policy}
+							onchange={(event) =>
+								updateRoot(root.id, (value) => ({
+									...value,
+									policy: event.currentTarget.value as LibraryIdentificationPolicy
+								}))}
+						>
+							<option value="local_metadata">Local metadata</option><option value="automatic">
+								Automatic identification
+							</option><option value="excluded">Excluded</option>
+						</select>
+						<span class="mt-1 text-xs text-muted">{policyCopy[root.policy]}</span>
+					</label>
+					<SelectField
+						label="In the library"
+						size="sm"
+						bind:value={() => root.season ?? 'all_year', (value) => setSeason(root.id, value)}
+						options={SEASON_OPTIONS}
+						help={seasonCopy[root.season ?? 'all_year']}
+					/>
+				</div>
 				<div class="flex gap-1 lg:justify-end">
 					<Button
 						variant="ghost"
@@ -310,6 +341,12 @@
 				{policyCopy[newRootPolicy]}
 			</span>
 		</div>
+		<SelectField
+			label="In the library"
+			bind:value={newRootSeason}
+			options={SEASON_OPTIONS}
+			help={seasonCopy[newRootSeason]}
+		/>
 	</form>
 	{#snippet actions()}
 		<Button variant="ghost" onclick={() => (rootOpen = false)}>Cancel</Button>

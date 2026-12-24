@@ -88,6 +88,8 @@ A database on tmpfs or ramfs (a folder held in memory) still starts, but it and 
 
 For the media mount, one shared parent (`/data`) with the library and the download client's completions under it keeps imports fast; see [Download clients](download-clients.md#slskd). Keep each library folder beside the download folders and the import folder, not around or inside one: files there come and go by themselves. Settings > Library still saves such a folder, and warns about it when you save.
 
+A [season folder](library.md#season-folders), such as one for Christmas music, is a library folder of its own: put it beside the main one (`/data/music` and `/data/music-christmas`), never inside it.
+
 ### Import folder
 
 The [import folder](downloads.md#import-folder) is a folder you mount read-write and name under Settings > Library. It must not be a library folder, the recycle bin, a download client's or download plugin's folder, `/app/imports`, `/app/config` or `/app/cache`, and must not sit inside or hold one of them: DroppedNeedle checks this on every pass and imports nothing while it overlaps. A finished download never reads or removes anything inside the import folder or the recycle bin, even where a download folder holds them. A read-only mount imports nothing either, because removing what went in is part of the job. On the same disk as the library, files go in faster.

@@ -161,6 +161,27 @@ pub(crate) async fn held_for(
     Ok(held)
 }
 
+/// Whether the server has `mbid` in a season folder whose season is off.
+/// Only an ask nobody pressed a button for (the Weekly Mix, a sync) stops
+/// at it: the music comes back by itself, so it is not fetched again.
+pub(crate) async fn rests_for_season(
+    db: &AcquireDb,
+    kind: RequestKind,
+    mbid: &str,
+) -> Result<bool, RequestsError> {
+    let key = mbid.to_lowercase();
+    read(db, "requests.rests_for_season", move |conn| {
+        let statement = match kind {
+            RequestKind::Album => sql::ALBUM_RESTS_FOR_SEASON,
+            RequestKind::Track => sql::RECORDING_RESTS_FOR_SEASON,
+        };
+        Ok(conn
+            .prepare_cached(statement.text())?
+            .query_row(params![key], |row| row.get(0))?)
+    })
+    .await
+}
+
 /// `principal`'s ask for `albums`, held complete, adds them under the
 /// approval rule (`approval` when a grant or an admin covers the ask);
 /// nothing downloads. Answers where each now stands for them.

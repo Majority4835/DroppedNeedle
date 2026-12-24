@@ -29,7 +29,8 @@ function toForm(data: TargetLibrarySettingsResponse): TypedLibrarySettings {
 		import_write_tags: data.import_write_tags ?? true,
 		import_embed_artwork: data.import_embed_artwork ?? false,
 		import_external_cover: data.import_external_cover ?? false,
-		import_move_sidecars: data.import_move_sidecars ?? true
+		import_move_sidecars: data.import_move_sidecars ?? true,
+		winter: data.winter ?? 'december_to_february'
 	};
 }
 
@@ -40,6 +41,7 @@ const ROWS: Record<Field, SettingsBlockId> = {
 	enabled: 'library-folders',
 	library_roots: 'library-folders',
 	staging_path: 'library-folders',
+	winter: 'library-folders',
 	naming_script: 'file-naming',
 	import_write_tags: 'on-import',
 	import_embed_artwork: 'on-import',

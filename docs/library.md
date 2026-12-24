@@ -6,6 +6,7 @@ How DroppedNeedle scans your music, works out which album and edition each folde
 
 - [Browsing](#browsing)
 - [Scanning](#scanning)
+- [Season folders](#season-folders)
 - [Supported formats](#supported-formats)
 - [Sound analysis](#sound-analysis)
 - [How an album is identified](#how-an-album-is-identified)
@@ -76,6 +77,14 @@ After a scan, the library notes which tracks carry lyrics (a lyrics tag, or a `.
 Recent runs can also export a diagnostic report for a scan: a small JSON file with the run's counters, timings, scopes and failed files, to attach to a bug report. Paths are replaced by fingerprints, and it holds no user names, passwords or error text.
 
 MusicBrainz lookups pace at 1 request per second on the official MusicBrainz server. Built-in BrainzMash runs its own local pacing instead. Either way, later scans are incremental, so the first one is the slow one.
+
+## Season folders
+
+Christmas music in July is easy to avoid: keep it in a library folder of its own. Under Settings > Library, set the folder's **In the library** to **Christmas (December)** or **Winter**, and DroppedNeedle switches it with the calendar, by the server's time zone (`TZ`). **Winter is** says whether winter runs from December to February or from June to August.
+
+While its season is off, a folder's music is out of the library for everyone: lists, search, shuffle, mixes, radio and player apps leave it out, and radio does not play a YouTube stand-in for a song it holds. Albums there count as not in your library, so Discover may offer them and they can be requested. The Weekly Mix and synced playlists do not request them on their own. Nothing is deleted. The files stay where they are, scans still read them, and plays, ratings, favorites and playlist places are back with the music when its season starts. A change of season or setting is applied within a few minutes, or when a running scan ends.
+
+Library folders cannot sit inside one another, so mount the season folder beside the main one (`/music` and `/music-christmas`), not inside it. Downloads and imports go to the first library folder that takes them, so list your main folder first.
 
 ## Supported formats
 

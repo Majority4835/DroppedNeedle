@@ -23,6 +23,7 @@ function routes(warnings: string[]): FakeRoutes {
 function settings(warnings: string[]): RouteData<'GET /api/v3/settings/library'> {
 	return {
 		library_roots: [],
+		winter: 'december_to_february',
 		staging_path: '',
 		naming_script: '',
 		acoustid_api_key: '',

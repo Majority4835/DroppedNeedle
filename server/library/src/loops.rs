@@ -67,6 +67,7 @@ pub const LOOPS: &[&str] = &[
     RELOOK_JOB,
     super::management::PREVIEW_CLEANUP_JOB,
     LOUDNESS_JOB,
+    super::seasons::JOB_NAME,
     // Started by the server's builder, which hands it media's transcode
     // count.
     super::sound::SOUND_JOB,
@@ -238,6 +239,7 @@ impl Scans {
     pub fn roots_saved(&self) {
         self.core.refresh_registry();
         request_dirty_scopes(&self.coordinator, &self.supervisor_inputs());
+        self.core.wakeups.notify(super::seasons::WAKEUP);
     }
 
     /// One supervisor iteration. Returns true when a run was driven.
@@ -920,6 +922,20 @@ pub(crate) fn start_loops(
             setup.wakeups.clone(),
             handle.clone(),
         ),
+    )?;
+    let mut seasons_asked = setup.wakeups.subscribe(super::seasons::WAKEUP);
+    // The first turn runs at once: a season may have changed while stopped.
+    seasons_asked.mark_changed();
+    supervisor.on_wakeup(
+        super::seasons::JOB_NAME,
+        seasons_asked,
+        Schedule::new(super::seasons::EVERY).with_backoff(STORE_BUSY_RETRY, super::seasons::EVERY),
+        super::seasons::SeasonsTick(super::seasons::Seasons::new(
+            setup.db.clone(),
+            setup.core.clock.clone(),
+            setup.settings.library.clone(),
+            setup.settings.schedule_zone.clone(),
+        )),
     )?;
     let (db, blobs) = (setup.db.clone(), setup.core.blobs.clone());
     supervisor.one_shot(UNDO_MOVE_JOB, move |ctx| undo_move(db, blobs, ctx))?;

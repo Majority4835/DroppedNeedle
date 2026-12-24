@@ -54,6 +54,24 @@ droppedneedle_kernel::sql! {
     /// `availability` instead of seeking `(root_id, relative_path)`.
     pub(super) REMOVED_ROOT_INDEXED_TRACK_IDS = "SELECT id FROM local_tracks \
                      WHERE root_id = ?1 AND +availability = 'indexed' ORDER BY id LIMIT ?2";
+    /// Up to `?2` indexed tracks of root `?1`, a season library whose season is off. Unary `+` keeps the read on the root, as above.
+    pub(super) INDEXED_IN_SEASON_ROOT = "SELECT id FROM local_tracks \
+                     WHERE root_id = ?1 AND +availability = 'indexed' LIMIT ?2";
+    /// Take track `?1` out of the library at `?2` until its season. Its file, plays, ratings and playlist places stay.
+    pub(super) REST_TRACK = "UPDATE local_tracks \
+                     SET availability = 'excluded', season_resting = 1, excluded_at = ?2, \
+                     row_revision = row_revision + 1 \
+                     WHERE id = ?1 AND availability = 'indexed'";
+    /// Up to `?2` resting tracks whose root is not among the JSON list `?1` of roots that are off.
+    pub(super) RESTING_IN_SEASON = "SELECT id FROM local_tracks WHERE season_resting = 1 \
+                     AND root_id NOT IN (SELECT value FROM json_each(?1)) LIMIT ?2";
+    /// Bring resting track `?1` back. One a person excluded meanwhile stays out.
+    pub(super) WAKE_TRACK = "UPDATE local_tracks SET season_resting = 0, \
+                     availability = CASE WHEN availability = 'excluded' AND manual_excluded = 0 \
+                       THEN 'indexed' ELSE availability END, \
+                     excluded_at = CASE WHEN manual_excluded = 1 THEN excluded_at END, \
+                     row_revision = row_revision + 1 \
+                     WHERE id = ?1 AND season_resting = 1";
     /// Mark one track (`?1`) missing at `?2`, keeping plays, ratings, favorites,
     /// and playlists intact while firing every read-model trigger.
     pub(super) MARK_REMOVED_ROOT_TRACK_MISSING = "UPDATE local_tracks \

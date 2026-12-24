@@ -10,6 +10,7 @@ use droppedneedle_library::scan::naming::artist_name_key;
 use rusqlite::OptionalExtension as _;
 use rusqlite::types::Value;
 
+use super::plan::song_key;
 use super::sql as radio_sql;
 use crate::discover::models::RadioPlanTrack;
 use crate::discover::{read_all, sql};
@@ -230,6 +231,36 @@ impl RadioLibrary {
         )
         .await
         .map_err(|error| format!("radio skips read: {error}"))
+    }
+
+    /// The keys (recordings, and artists with titles) of the songs in season
+    /// libraries whose season is off. The library does not have them now, so
+    /// without these a station would play their YouTube stand-ins instead.
+    pub async fn season_resting(&self) -> Result<Vec<String>, String> {
+        let songs = read_all(
+            &self.db,
+            "discover.radio.season_resting",
+            radio_sql::SEASON_RESTING.text(),
+            (),
+            |row| {
+                Ok((
+                    song_key(&row.get::<_, String>(0)?, &row.get::<_, String>(1)?),
+                    row.get::<_, Option<String>>(2)?,
+                ))
+            },
+        )
+        .await
+        .map_err(|error| format!("resting songs read: {error}"))?;
+        Ok(songs
+            .into_iter()
+            .flat_map(|(song, recording)| {
+                recording
+                    .filter(|id| !id.is_empty())
+                    .map(|id| id.to_lowercase())
+                    .into_iter()
+                    .chain([song])
+            })
+            .collect())
     }
 
     /// `user_id`'s own Daily Mix `mix_id` as a station's seeds: its name,

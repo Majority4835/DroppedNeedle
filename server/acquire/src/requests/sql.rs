@@ -711,6 +711,17 @@ droppedneedle_kernel::sql! {
     pub(crate) USER_BYTES = "SELECT COALESCE(SUM(t.file_size_bytes), 0) FROM download_tasks d \
          CROSS JOIN local_tracks t \
          WHERE t.download_task_id = d.id AND d.user_id = ?1 AND t.availability = 'indexed'";
+    /// Whether recording `?1` is in a season folder whose season is off.
+    pub(crate) RECORDING_RESTS_FOR_SEASON = "SELECT EXISTS (SELECT 1 FROM local_tracks t \
+         LEFT JOIN local_track_external_identities te ON te.local_track_id = t.id \
+             AND te.provider = 'musicbrainz' \
+         WHERE t.season_resting = 1 AND lower(" + (recording_mbid!("te", "t")) + ") = ?1)";
+    /// Whether release group `?1` is in a season folder whose season is off.
+    pub(crate) ALBUM_RESTS_FOR_SEASON = "SELECT EXISTS (SELECT 1 FROM local_tracks t \
+         LEFT JOIN local_album_external_identities ae ON ae.local_album_id = t.local_album_id \
+             AND ae.provider = 'musicbrainz' \
+         WHERE t.season_resting = 1 \
+         AND lower(COALESCE(ae.release_group_mbid, t.embedded_release_group_mbid)) = ?1)";
     /// Owned tracks of several release groups, by recording.
     family MIX_LIBRARY_FILES = mix_library_files;
     /// Users with a live ListenBrainz link.

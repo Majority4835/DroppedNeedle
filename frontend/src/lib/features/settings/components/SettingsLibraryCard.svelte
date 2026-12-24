@@ -17,10 +17,14 @@
 		getLibraryManagementActivationHealthQuery,
 		getLibraryManagementSettingsQuery
 	} from '$lib/features/library-management/queries/LibraryManagementQueries.svelte';
-	import type { TypedLibrarySettings } from '$lib/features/library-management/queries/LibraryOperationsTypes';
+	import type {
+		TypedLibrarySettings,
+		WinterMonths
+	} from '$lib/features/library-management/queries/LibraryOperationsTypes';
 	import Card from '$lib/ui/Card.svelte';
 	import QueryBoundary from '$lib/ui/QueryBoundary.svelte';
 	import SaveBar from '$lib/ui/SaveBar.svelte';
+	import SelectField from '$lib/ui/SelectField.svelte';
 	import SecretField from '$lib/ui/SecretField.svelte';
 	import ToggleRow from '$lib/ui/ToggleRow.svelte';
 	import { SECRET_MASK } from '$lib/ui/secretMask';
@@ -30,6 +34,11 @@
 	import { createLibraryCard, type LibraryCard } from './libraryCard.svelte';
 	import LibrarySaveConfirm from './LibrarySaveConfirm.svelte';
 	import { useSuggestion } from './setup/suggest.svelte';
+
+	const WINTER_OPTIONS: { value: WinterMonths; label: string }[] = [
+		{ value: 'december_to_february', label: 'December to February' },
+		{ value: 'june_to_august', label: 'June to August' }
+	];
 
 	type Part = 'folders' | 'naming' | 'on-import' | 'acoustid';
 
@@ -107,6 +116,14 @@
 			roots={draft.library_roots}
 			onchange={(value) => (draft.library_roots = value)}
 		/>
+		{#if draft.library_roots.some((root) => root.season === 'winter')}
+			<SelectField
+				label="Winter is"
+				help="When folders for winter are in the library."
+				bind:value={() => draft.winter ?? 'december_to_february', (value) => (draft.winter = value)}
+				options={WINTER_OPTIONS}
+			/>
+		{/if}
 		{#if warnings.length > 0}
 			<Card variant="note" tone="warning" padding="sm">
 				<div class="flex items-start gap-2 text-sm">

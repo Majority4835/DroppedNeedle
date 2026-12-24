@@ -2016,6 +2016,7 @@ fn unconfirmed_automatic_widening_returns_activation_confirmation_required() {
             path: music_dir.to_string_lossy().into_owned(),
             policy: IdentificationPolicy::Automatic,
             rules: Vec::new(),
+            season: None,
         }],
         ..TypedLibrary::default()
     };
@@ -2087,6 +2088,7 @@ fn service_with_an_assignment_for_a_removed_folder(
             path: music_dir.to_string_lossy().into_owned(),
             policy: IdentificationPolicy::Automatic,
             rules: Vec::new(),
+            season: None,
         }],
         ..TypedLibrary::default()
     };

@@ -994,7 +994,8 @@ impl PersonalMixBuilder {
             };
             match service.request_album_granted(principal, &intake).await {
                 Ok(response) if response.task_id.is_some() => requested += 1,
-                Ok(_) => {}
+                // Held, or resting until its season.
+                Ok(_) | Err(RequestsError::AlreadyInLibrary) => {}
                 Err(RequestsError::QuotaExceeded { .. } | RequestsError::StorageFull { .. }) => {
                     tracing::info!(
                         user_id = principal.user_id(),

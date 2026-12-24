@@ -42,6 +42,7 @@ const slskd: RouteData<'GET /api/v3/settings/download-client/config'> = {
 
 const library: RouteData<'GET /api/v3/settings/library'> = {
 	library_roots: [],
+	winter: 'december_to_february',
 	staging_path: '',
 	naming_script: '',
 	acoustid_api_key: '',

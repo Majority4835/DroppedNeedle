@@ -18,6 +18,7 @@ function library(overrides: Partial<Library> = {}): Library {
 			{ id: 'root-1', path: '/music/archive', label: 'Archive', policy: 'automatic', rules: [] }
 		],
 		staging_path: '/staging',
+		winter: 'december_to_february',
 		naming_script: '{albumartist}/{album}/{track} {title}.{ext}',
 		naming_example: 'Radiohead/OK Computer/2 Paranoid Android.flac',
 		acoustid_api_key: '••••',

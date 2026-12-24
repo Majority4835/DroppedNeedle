@@ -3427,6 +3427,52 @@ impl droppedneedle_library::edition::port::EditionPlans for NoPlan {
     }
 }
 
+// Music resting out of season is not fetched again by an ask nobody pressed
+// a button for (the Weekly Mix, a synced playlist). A person asking for it
+// still gets it.
+#[tokio::test]
+async fn automatic_asks_leave_music_resting_for_its_season_alone() {
+    use droppedneedle_acquire::requests::{error::RequestsError, models::TrackAsk};
+
+    let (state, db, _dispatch) = setup().await;
+    seed_edition_album(&db).await;
+    db.write("test.rest_library", |tx| {
+        tx.execute(
+            "UPDATE local_tracks SET availability = 'excluded', season_resting = 1, \
+             embedded_recording_mbid = ?1, embedded_release_group_mbid = ?2",
+            [MBID_B, MBID_A],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let service = RequestsService::new(&state);
+    let admin = test_principal(ADMIN.0, ADMIN.1, "s-root", SessionKind::Standard);
+    let song = serde_json::from_value(json!({
+        "recording_mbid": MBID_B, "artist_name": "X", "track_title": "Carol",
+    }))
+    .unwrap();
+    let album = serde_json::from_value(json!({
+        "musicbrainz_id": MBID_A, "artist": "X", "album": "Carols",
+    }))
+    .unwrap();
+    assert!(matches!(
+        service
+            .request_track(&admin, &song, TrackAsk::GrantedImport)
+            .await,
+        Err(RequestsError::AlreadyInLibrary)
+    ));
+    assert!(matches!(
+        service.request_album_granted(&admin, &album).await,
+        Err(RequestsError::AlreadyInLibrary)
+    ));
+    let asked = service
+        .request_track(&admin, &song, TrackAsk::Listener)
+        .await
+        .unwrap();
+    assert!(asked.task_id.is_some(), "a person's own ask downloads");
+}
+
 // With no download source set up, "Get missing tracks" is held like any
 // request: the download is queued for the worker, which waits for a source,
 // and the answer says so. It is not refused.

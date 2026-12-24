@@ -47,6 +47,13 @@ droppedneedle_kernel::sql! {
          LEFT JOIN local_album_external_identities ae ON ae.local_album_id = a.id \
              AND ae.provider = 'musicbrainz' \
          WHERE t.availability = 'indexed' AND a.retired_into_album_id IS NULL";
+    /// The songs of season libraries whose season is off, for a station to leave out.
+    pub(super) SEASON_RESTING = "SELECT COALESCE(NULLIF(t.artist_name, ''), t.album_artist_name, '') \
+         AS artist_name, t.title AS title, " + (recording_mbid!("te", "t")) + " AS recording_mbid \
+         FROM local_tracks t \
+         LEFT JOIN local_track_external_identities te ON te.local_track_id = t.id \
+             AND te.provider = 'musicbrainz' \
+         WHERE t.season_resting = 1";
     /// Radio's tracks by track or album artist, in random order.
     family RADIO_TRACKS_BY_ARTISTS = radio_tracks_by_artists;
     /// Radio's tracks of some albums, in disc and track order.

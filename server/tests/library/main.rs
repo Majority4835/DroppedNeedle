@@ -17,5 +17,6 @@ mod library_scan;
 mod library_scan_throughput;
 mod library_sound;
 mod library_tags;
+mod season_folders;
 mod settings_library_policy;
 mod settings_management;
