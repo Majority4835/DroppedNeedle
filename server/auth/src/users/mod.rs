@@ -41,6 +41,7 @@ pub use models::{LibraryMode, LibrarySetting};
 pub use roles::{Admin, Curator, Principal, Role, RoleRequired, SessionKind, User};
 
 use crate::avatars::Avatars;
+use crate::compat_auth::quick_connect::QuickConnectCodes;
 use crate::sqlite::{ApiKeys, AppPasswords, LastFmLinks, RecoveryCodes, Sessions, Users};
 use droppedneedle_kernel::runtime_config::Live;
 use droppedneedle_kernel::runtime_config::sections::{
@@ -87,6 +88,8 @@ pub struct UsersDeps {
     pub lastfm_switch: LastFmSwitch,
     /// Last.fm sign-in tokens waiting for approval, per requesting user.
     pub lastfm_pending: Arc<lastfm_pending::LastFmPending>,
+    /// Quick Connect codes of Jellyfin apps waiting to be allowed.
+    pub quick_connect: Arc<QuickConnectCodes>,
     /// Jellyfin accounts for the admin user import.
     pub jellyfin_directory: Arc<dyn UserDirectory>,
     /// Plex accounts for the admin user import.
@@ -157,6 +160,8 @@ where
         .user(routes!(logout_all))
         .user(routes!(list_app_passwords, create_app_password))
         .user(routes!(revoke_app_password))
+        .user(routes!(describe_quick_connect))
+        .user(routes!(allow_quick_connect))
         .user(routes!(lastfm_set_credentials, lastfm_unlink))
         .user(routes!(lastfm_token))
         .user(routes!(lastfm_session))

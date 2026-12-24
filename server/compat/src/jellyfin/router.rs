@@ -211,6 +211,9 @@ route_table! {
     Public Get "/jellyfin/System/Info/Public" => system_info_public;
     SignedIn Get "/jellyfin/System/Info" => system_info;
     Public Get "/jellyfin/QuickConnect/Enabled" => quick_connect;
+    Public Post "/jellyfin/QuickConnect/Initiate" => quick_connect_initiate;
+    Public Get "/jellyfin/QuickConnect/Connect" => quick_connect_poll;
+    Public Post "/jellyfin/Users/AuthenticateWithQuickConnect" => quick_connect_authenticate;
     SignedIn Post "/jellyfin/Sessions/Logout" => sessions_logout;
     Public Post "/jellyfin/Users/AuthenticateByName" => authenticate;
     Public Get "/jellyfin/Users/Public" => users_public;

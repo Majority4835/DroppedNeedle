@@ -89,6 +89,28 @@ export function createAppPasswordMutation() {
 	}));
 }
 
+/** The Jellyfin app that shows a Quick Connect code, for its confirmation. */
+export type QuickConnectApp = Schemas['QuickConnectApp'];
+
+export function createQuickConnectLookupMutation() {
+	return createAppMutation(() => ({
+		mutationFn: (code: string) =>
+			api.v3.POST(v3('/api/v3/me/app-passwords/quick-connect/request'), { code }),
+		effects: () => [],
+		gcTime: 0
+	}));
+}
+
+/** Allow it: the app then trades its own secret for an app-password. */
+export function createAllowQuickConnectMutation() {
+	return createAppMutation(() => ({
+		mutationFn: (allowed: Schemas['QuickConnectAllow']) =>
+			api.v3.POST(v3('/api/v3/me/app-passwords/quick-connect'), allowed),
+		effects: ownAppPasswords,
+		gcTime: 0
+	}));
+}
+
 export function createRevokeAppPasswordMutation() {
 	return createAppMutation(() => ({
 		mutationFn: (id: string) =>

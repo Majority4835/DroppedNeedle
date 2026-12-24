@@ -498,6 +498,93 @@ async fn login_echoes_the_app_password_and_users_me_matches() {
     rig.stop().await;
 }
 
+/// Finamp's Quick Connect: a code signs nobody in until its owner allows it
+/// for the app they were shown, and then the app holds an app password of
+/// its own, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn quick_connect_signs_an_app_in_once_its_code_is_allowed() {
+    let rig = CompatApp::start("jf-quick-connect").await;
+    let app = "MediaBrowser Client=\"Finamp\", Device=\"Pixel\", DeviceId=\"abc\", Version=\"1.0\"";
+    let enabled = get(&rig, "/jellyfin/QuickConnect/Enabled", None).await;
+    assert_eq!(enabled.json(), json!(true));
+    let start = "/jellyfin/QuickConnect/Initiate";
+    let started = send(&rig, "POST", start, Some(app), None).await.json();
+    assert_eq!(started["Authenticated"], false);
+    assert_eq!(started["AppName"], "Finamp");
+    let secret = started["Secret"].as_str().expect("secret").to_owned();
+    let code = started["Code"].as_str().expect("code").to_owned();
+    let poll = format!("/jellyfin/QuickConnect/Connect?secret={secret}");
+    let sign_in = "/jellyfin/Users/AuthenticateWithQuickConnect";
+    let trade = || json!({"Secret": secret});
+    let early = refused(&rig, "POST", sign_in, Some(app), Some(trade())).await;
+    assert_eq!(early.bare(), (401, 0), "nobody allowed it yet");
+
+    let credentials = json!({
+        "username": PLAYER, "password": format!("{PLAYER}-password-1234"), "transport": "bearer",
+    });
+    let (status, player) = rig
+        .app
+        .call_through_busy("POST", "/api/v3/auth/login", &[], Some(credentials))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{player}");
+    let player = format!("Bearer {}", player["token"].as_str().expect("token"));
+    let bearer = [("authorization", player.as_str())];
+    let base = "/api/v3/me/app-passwords/quick-connect";
+    let (status, shown) = rig
+        .app
+        .call(
+            "POST",
+            &format!("{base}/request"),
+            &bearer,
+            Some(json!({"code": code})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{shown}");
+    assert_eq!(
+        (&shown["app"], &shown["device"]),
+        (&json!("Finamp"), &json!("Pixel"))
+    );
+    let mut other = shown.clone();
+    other["device"] = json!("Another phone");
+    for (asked, expected) in [
+        (other, StatusCode::NOT_FOUND),
+        (shown.clone(), StatusCode::NO_CONTENT),
+        (shown, StatusCode::NOT_FOUND),
+    ] {
+        let body = json!({"code": code, "app": asked});
+        let (status, body) = rig.app.call("POST", base, &bearer, Some(body)).await;
+        assert_eq!(status, expected, "{body}");
+    }
+
+    assert_eq!(
+        get(&rig, &poll, Some(app)).await.json()["Authenticated"],
+        true
+    );
+    let signed_in = send(&rig, "POST", sign_in, Some(app), Some(trade()))
+        .await
+        .json();
+    assert_eq!(signed_in["User"]["Id"], json!(rig.user_id));
+    let token = signed_in["AccessToken"].as_str().expect("token").to_owned();
+    assert_ne!(token, rig.secret, "a password of its own");
+    let me = json(&rig, "/jellyfin/Users/Me", &finamp(&token)).await;
+    assert_eq!(me["Id"], json!(rig.user_id));
+    let again = refused(&rig, "POST", sign_in, Some(app), Some(trade())).await;
+    assert_eq!(again.bare(), (401, 0), "a secret trades once");
+
+    let (_, listed) = rig
+        .app
+        .call("GET", "/api/v3/me/app-passwords", &bearer, None)
+        .await;
+    let names: Vec<_> = listed["app_passwords"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| row["name"].clone())
+        .collect();
+    assert!(names.contains(&json!("Finamp (Pixel)")), "{names:?}");
+    rig.stop().await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn browse_query_dialects() {
     let rig = CompatApp::start("jf-browse").await;
@@ -1852,9 +1939,12 @@ async fn json_anonymous(rig: &CompatApp, uri: &str) -> Value {
 
 /// The routes anyone may call while the API is on. Written out here, never
 /// read from the table, so a row that turns public fails below.
-const PUBLIC: [(&str, &str); 6] = [
+const PUBLIC: [(&str, &str); 9] = [
     ("GET", "/jellyfin/System/Info/Public"),
     ("GET", "/jellyfin/QuickConnect/Enabled"),
+    ("POST", "/jellyfin/QuickConnect/Initiate"),
+    ("GET", "/jellyfin/QuickConnect/Connect"),
+    ("POST", "/jellyfin/Users/AuthenticateWithQuickConnect"),
     ("POST", "/jellyfin/Users/AuthenticateByName"),
     ("GET", "/jellyfin/Users/Public"),
     ("GET", "/jellyfin/Items/{item_id}/Images/{image_type}"),
@@ -1931,7 +2021,12 @@ async fn every_route_is_public_or_signed_in_by_the_table() {
             Access::SignedIn => assert_eq!(reply.bare(), (401, 0), "{what}"),
             Access::Public => {
                 let expected = match (verb, template) {
-                    ("POST", "/jellyfin/Users/AuthenticateByName") => StatusCode::BAD_REQUEST,
+                    (
+                        "POST",
+                        "/jellyfin/Users/AuthenticateByName"
+                        | "/jellyfin/Users/AuthenticateWithQuickConnect",
+                    ) => StatusCode::BAD_REQUEST,
+                    (_, "/jellyfin/QuickConnect/Connect") => StatusCode::NOT_FOUND,
                     (_, template) if template.contains("/Images/") => StatusCode::NOT_FOUND,
                     _ => StatusCode::OK,
                 };

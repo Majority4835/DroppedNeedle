@@ -32,11 +32,20 @@ const h = vi.hoisted(() => ({
 		created_at: 0,
 		secret: 'super-secret-123'
 	}),
-	revokeMutate: vi.fn().mockResolvedValue(undefined)
+	revokeMutate: vi.fn().mockResolvedValue(undefined),
+	lookup: vi.fn().mockResolvedValue({
+		app: 'Finamp',
+		version: '1.0',
+		device: 'Pixel',
+		device_id: 'd1'
+	}),
+	allow: vi.fn().mockResolvedValue(undefined)
 }));
 
 vi.mock('$lib/features/profile/queries/connect-apps.svelte', () => ({
 	APP_PASSWORD_CAP: 25,
+	createQuickConnectLookupMutation: () => ({ mutateAsync: h.lookup, isPending: false }),
+	createAllowQuickConnectMutation: () => ({ mutateAsync: h.allow, isPending: false }),
 	createAppPasswordMutation: () => ({ mutateAsync: h.createMutate, isPending: false }),
 	createRevokeAppPasswordMutation: () => ({ mutateAsync: h.revokeMutate, isPending: false }),
 	createSaveMyConnectAppsMutation: () => ({ mutateAsync: h.saveChoices, isPending: false }),
@@ -156,5 +165,33 @@ describe('ProfileApps.svelte', () => {
 		await expect
 			.poll(() => h.saveChoices.mock.calls)
 			.toEqual([[{ include_public_playlists: true, include_smart_playlists: false }]]);
+	});
+});
+
+describe('Quick Connect for apps', () => {
+	it('names the app behind a code and signs it in only once allowed', async () => {
+		render(AppPasswords);
+		await page.getByRole('textbox', { name: 'Quick Connect code' }).fill('123 456');
+		await page.getByRole('button', { name: 'Continue' }).click();
+		await expect.element(page.getByText(/Finamp on Pixel will play your library/)).toBeVisible();
+		expect(h.lookup).toHaveBeenCalledWith('123456');
+		expect(h.allow).not.toHaveBeenCalled();
+
+		await page.getByRole('button', { name: 'Allow' }).click();
+		await vi.waitFor(() =>
+			expect(h.allow).toHaveBeenCalledWith({
+				code: '123456',
+				app: { app: 'Finamp', version: '1.0', device: 'Pixel', device_id: 'd1' }
+			})
+		);
+	});
+
+	it('is not offered while the Jellyfin API is off', async () => {
+		h.settings.jellyfin_enabled = false;
+		render(AppPasswords);
+		await expect.element(page.getByRole('button', { name: 'Create' })).toBeVisible();
+		await expect
+			.element(page.getByRole('textbox', { name: 'Quick Connect code' }))
+			.not.toBeInTheDocument();
 	});
 });

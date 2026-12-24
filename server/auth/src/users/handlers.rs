@@ -426,6 +426,50 @@ pub async fn create_app_password(
         .map_err(ApiError::from)
 }
 
+/// The Jellyfin app behind a Quick Connect code.
+#[utoipa::path(
+    post,
+    tag = "users",
+    path = "/api/v3/me/app-passwords/quick-connect/request",
+    request_body = super::models::QuickConnectLookup,
+    responses(
+        (status = 200, description = "The app that shows the code", body = super::models::QuickConnectApp),
+        (status = 404, description = "No app shows this code")
+    )
+)]
+pub async fn describe_quick_connect(
+    State(deps): State<UsersDeps>,
+    User(caller): User,
+    ValidJson(body): ValidJson<super::models::QuickConnectLookup>,
+) -> Result<Json<super::models::QuickConnectApp>, ApiError> {
+    services::describe_quick_connect(&deps, &caller, &body.code)
+        .map(Json)
+        .map_err(ApiError::from)
+}
+
+/// Sign the app behind a Quick Connect code in as the caller.
+#[utoipa::path(
+    post,
+    tag = "users",
+    path = "/api/v3/me/app-passwords/quick-connect",
+    request_body = super::models::QuickConnectAllow,
+    responses(
+        (status = 204, description = "Allowed"),
+        (status = 404, description = "No app shows this code"),
+        (status = 409, description = "The caller has the most app passwords allowed")
+    )
+)]
+pub async fn allow_quick_connect(
+    State(deps): State<UsersDeps>,
+    User(caller): User,
+    ValidJson(body): ValidJson<super::models::QuickConnectAllow>,
+) -> Result<StatusCode, ApiError> {
+    services::allow_quick_connect(&deps, &caller, body)
+        .await
+        .map(|()| StatusCode::NO_CONTENT)
+        .map_err(ApiError::from)
+}
+
 /// Revoke one own app password.
 #[utoipa::path(
     delete,

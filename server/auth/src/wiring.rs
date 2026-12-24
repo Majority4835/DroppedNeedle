@@ -166,6 +166,7 @@ impl AuthSetup {
             lastfm_client: Arc::new(LastFmAuthHttp::new(providers.lastfm.clone())),
             lastfm_switch: LastFmSwitch::new(config_store.live()),
             lastfm_pending: Arc::default(),
+            quick_connect: Arc::default(),
             jellyfin_directory: Arc::new(jellyfin_http.clone()),
             plex_directory: Arc::new(plex_tv.clone()),
             password_login,

@@ -7489,6 +7489,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v3/me/app-passwords/quick-connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign the app behind a Quick Connect code in as the caller. */
+        post: operations["allow_quick_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v3/me/app-passwords/quick-connect/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The Jellyfin app behind a Quick Connect code. */
+        post: operations["describe_quick_connect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v3/me/app-passwords/{id}": {
         parameters: {
             query?: never;
@@ -29404,9 +29438,32 @@ export interface components {
             /** @description Job kinds with queued, running or failed jobs, in kind order. */
             queues: components["schemas"]["QueueDepthView"][];
         };
+        /** @description Allow a Quick Connect code for the app that was shown. */
+        QuickConnectAllow: {
+            /** @description The app shown for it. */
+            app: components["schemas"]["QuickConnectApp"];
+            /** @description The six digits. */
+            code: string;
+        };
+        /** @description The app a Quick Connect code signs in, in the app's own words. */
+        QuickConnectApp: {
+            /** @description The app's name. */
+            app: string;
+            /** @description The device's name. */
+            device: string;
+            /** @description The app's id for the device. */
+            device_id: string;
+            /** @description The app's version, when it gave one. */
+            version: string;
+        };
         /** @description A Quick Connect code for linking the caller's Jellyfin account. */
         QuickConnectCode: {
             /** @description What the person types into Jellyfin, under Quick Connect. */
+            code: string;
+        };
+        /** @description The code a Jellyfin app shows for Quick Connect. */
+        QuickConnectLookup: {
+            /** @description The six digits. */
             code: string;
         };
         /** @description The answer to a Quick Connect poll. */
@@ -58038,6 +58095,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AppPasswordCreatedResponse"];
                 };
+            };
+        };
+    };
+    allow_quick_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickConnectAllow"];
+            };
+        };
+        responses: {
+            /** @description Allowed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No app shows this code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller has the most app passwords allowed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    describe_quick_connect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickConnectLookup"];
+            };
+        };
+        responses: {
+            /** @description The app that shows the code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickConnectApp"];
+                };
+            };
+            /** @description No app shows this code */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

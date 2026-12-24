@@ -30745,6 +30745,84 @@
         ]
       }
     },
+    "/api/v3/me/app-passwords/quick-connect": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Sign the app behind a Quick Connect code in as the caller.",
+        "operationId": "allow_quick_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickConnectAllow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Allowed"
+          },
+          "404": {
+            "description": "No app shows this code"
+          },
+          "409": {
+            "description": "The caller has the most app passwords allowed"
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "user"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/v3/me/app-passwords/quick-connect/request": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "The Jellyfin app behind a Quick Connect code.",
+        "operationId": "describe_quick_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuickConnectLookup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The app that shows the code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuickConnectApp"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No app shows this code"
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "user"
+            ]
+          }
+        ]
+      }
+    },
     "/api/v3/me/app-passwords/{id}": {
       "delete": {
         "tags": [
@@ -86269,6 +86347,52 @@
           }
         }
       },
+      "QuickConnectAllow": {
+        "type": "object",
+        "description": "Allow a Quick Connect code for the app that was shown.",
+        "required": [
+          "code",
+          "app"
+        ],
+        "properties": {
+          "app": {
+            "$ref": "#/components/schemas/QuickConnectApp",
+            "description": "The app shown for it."
+          },
+          "code": {
+            "type": "string",
+            "description": "The six digits."
+          }
+        }
+      },
+      "QuickConnectApp": {
+        "type": "object",
+        "description": "The app a Quick Connect code signs in, in the app's own words.",
+        "required": [
+          "app",
+          "version",
+          "device",
+          "device_id"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "The app's name."
+          },
+          "device": {
+            "type": "string",
+            "description": "The device's name."
+          },
+          "device_id": {
+            "type": "string",
+            "description": "The app's id for the device."
+          },
+          "version": {
+            "type": "string",
+            "description": "The app's version, when it gave one."
+          }
+        }
+      },
       "QuickConnectCode": {
         "type": "object",
         "description": "A Quick Connect code for linking the caller's Jellyfin account.",
@@ -86279,6 +86403,19 @@
           "code": {
             "type": "string",
             "description": "What the person types into Jellyfin, under Quick Connect."
+          }
+        }
+      },
+      "QuickConnectLookup": {
+        "type": "object",
+        "description": "The code a Jellyfin app shows for Quick Connect.",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The six digits."
           }
         }
       },

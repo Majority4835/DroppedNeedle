@@ -12,9 +12,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use super::jellyfin::{JellyfinStoreError, JellyfinUser};
+use super::quick_connect::QuickConnectCodes;
 use super::subsonic::{AppSecret, SubsonicStoreError};
 use crate::session::tokens;
 use crate::users::models::UserRecord;
+use crate::users::services;
 use crate::users::stores::StoreError;
 use crate::users::{UsersDeps, clock_now};
 use droppedneedle_kernel::runtime_config::Crypto;
@@ -59,6 +61,34 @@ impl CompatPasswords {
     /// The platform clock the users deps carry.
     pub fn clock(&self) -> &Arc<dyn droppedneedle_kernel::clock::Clock> {
         &self.users.clock
+    }
+
+    /// The Quick Connect codes waiting now.
+    pub fn quick_connect(&self) -> &QuickConnectCodes {
+        &self.users.quick_connect
+    }
+
+    /// Trade an allowed Quick Connect secret for the app password the app
+    /// signs in with from now on, and its user. `None` refuses.
+    pub async fn trade_quick_connect(
+        &self,
+        secret: &str,
+        client: Option<&str>,
+    ) -> Result<Option<(String, JellyfinUser)>, JellyfinStoreError> {
+        let minted = services::trade_quick_connect(&self.users, secret)
+            .await
+            .map_err(|error| {
+                tracing::error!(?error, "quick connect sign-in failed");
+                JellyfinStoreError
+            })?;
+        let Some(password) = minted else {
+            return Ok(None);
+        };
+        let SecretMatch::Live(user) = self.match_secret(&password).await? else {
+            return Ok(None);
+        };
+        self.note_use(&password, client).await;
+        Ok(Some((password, user)))
     }
 
     async fn user_row(&self, username_lower: &str) -> Result<Option<UserRecord>, StoreError> {

@@ -461,6 +461,35 @@ pub struct AppPasswordCreatedResponse {
     pub created_at: i64,
 }
 
+/// The code a Jellyfin app shows for Quick Connect.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct QuickConnectLookup {
+    /// The six digits.
+    pub code: String,
+}
+
+/// The app a Quick Connect code signs in, in the app's own words.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+pub struct QuickConnectApp {
+    /// The app's name.
+    pub app: String,
+    /// The app's version, when it gave one.
+    pub version: String,
+    /// The device's name.
+    pub device: String,
+    /// The app's id for the device.
+    pub device_id: String,
+}
+
+/// Allow a Quick Connect code for the app that was shown.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct QuickConnectAllow {
+    /// The six digits.
+    pub code: String,
+    /// The app shown for it.
+    pub app: QuickConnectApp,
+}
+
 /// One app password with its owner, for admin oversight.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct AdminAppPasswordView {

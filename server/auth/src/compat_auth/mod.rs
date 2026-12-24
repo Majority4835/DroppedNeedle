@@ -14,4 +14,5 @@
 
 pub mod jellyfin;
 pub mod prod;
+pub mod quick_connect;
 pub mod subsonic;

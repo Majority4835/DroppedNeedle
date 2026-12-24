@@ -8,6 +8,7 @@ DroppedNeedle answers the OpenSubsonic and Jellyfin APIs, so music apps can play
 
 - [Before you start](#before-you-start)
 - [What to enter](#what-to-enter)
+- [Quick Connect](#quick-connect)
 - [Each app](#each-app)
 - [Signing in from the browser](#signing-in-from-the-browser)
 - [What apps get](#what-apps-get)
@@ -17,6 +18,8 @@ DroppedNeedle answers the OpenSubsonic and Jellyfin APIs, so music apps can play
 
 1. **An admin turns the APIs on.** Both are off until an admin switches them on under Settings > Apps and keys > Music apps: "OpenSubsonic API" for Subsonic apps, "Jellyfin-compatible API" for Jellyfin apps. Transcoding is set there too, and its "On-the-fly transcoding" switch also lets the web player transcode tracks your browser can't play ([Supported formats](library.md#supported-formats)). Just after the Jellyfin-compatible API is turned on, Jellyfin apps may be told the server is busy for a short while, longer on a large library.
 2. **You make an app password.** Under Profile > Apps and sharing > App-passwords, give it a name (such as `Symfonium (phone)`) and create it. The password is shown only this once; if you lose it, revoke it and make a new one. Make one per app or device, up to 25, so you can revoke one without signing the others out. Your account password never works in a music app.
+
+Jellyfin apps with Quick Connect need no app password made by hand: see [Quick Connect](#quick-connect).
 
 ## What to enter
 
@@ -31,12 +34,22 @@ With `BASE_PATH` set, it goes before the API's path: `https://example.com/music/
 
 Apps that use OpenSubsonic API keys can send the app password as the key instead of a username and password.
 
+## Quick Connect
+
+Finamp and other Jellyfin apps can sign in with a code instead of a password:
+
+1. In the app, enter the Jellyfin server URL above and choose Quick Connect. It shows six digits.
+2. In DroppedNeedle, open Profile > Apps and sharing > App-passwords and type them under **Quick Connect code**.
+3. Check that the app and device named are yours, then press **Allow**. The app signs in by itself a moment later.
+
+The app gets an app password of its own, listed there under the app's and device's name, so you can revoke it alone. Signing in again from the same app on a device of the same name replaces it. A code lasts 10 minutes and works once. The app names itself, so never allow a code somebody sent you.
+
 ## Each app
 
 | App | Server type to pick | Notes |
 |-|-|-|
 | Symfonium | OpenSubsonic | Its Jellyfin mode is not tested with DroppedNeedle |
-| Finamp | Jellyfin | Transcoded playback uses HLS, which needs transcoding on under Settings > Apps and keys > Music apps |
+| Finamp | Jellyfin | Signs in with [Quick Connect](#quick-connect) or an app password. Transcoded playback uses HLS, which needs transcoding on under Settings > Apps and keys > Music apps |
 | Feishin | OpenSubsonic | Shows word-by-word lyrics, singers, background vocals and translations where your lyrics files carry them |
 | Arpeggi | Subsonic | |
 | Jellify | Jellyfin | |

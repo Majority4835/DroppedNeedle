@@ -16,14 +16,15 @@ use super::models::{
     AppPasswordCreate, AppPasswordCreatedResponse, AppPasswordListResponse, AppPasswordRecord,
     AppPasswordView, CreateApiKeyRequest, CreateApiKeyResponse, DeviceSessionMint,
     DeviceSessionResponse, LastFmConnection, LastFmSessionResponse, LastFmTokenResponse,
-    LibrarySetting, LocalCredential, PasswordReset, ProfileResponse, RecoveryCode,
-    RecoveryCodeResponse, SessionListResponse, SessionView, UserDirectoryResponse, UserRecord,
-    UserResponse,
+    LibrarySetting, LocalCredential, PasswordReset, ProfileResponse, QuickConnectAllow,
+    QuickConnectApp, RecoveryCode, RecoveryCodeResponse, SessionListResponse, SessionView,
+    UserDirectoryResponse, UserRecord, UserResponse,
 };
 use super::roles::{Admin, Principal, Role};
 use super::stores::{LastFmError, LastFmKeys, RoleChange, StoreError, UserDeletion};
 use super::{UsersDeps, clock_now};
 use crate::app_connect::Redeemed;
+use crate::compat_auth::quick_connect::AskingApp;
 use crate::sqlite::{MAX_ACTIVE_API_KEYS, NewApiKey, RecoveryCodes, Users};
 
 // ---------------------------------------------------------------------------
@@ -1518,7 +1519,17 @@ pub(crate) async fn replace_app_password(
     deps: &UsersDeps,
     grant: &Redeemed,
 ) -> Result<Option<AppPasswordCreatedResponse>, UsersError> {
-    let (row, secret) = fresh_app_password(deps, grant.user_id(), grant.password_name())?;
+    replace_named_password(deps, grant.user_id(), grant.password_name()).await
+}
+
+/// Mint `user_id`'s app password `name` in place of their live ones of
+/// that name. `None` at the cap.
+async fn replace_named_password(
+    deps: &UsersDeps,
+    user_id: &str,
+    name: &str,
+) -> Result<Option<AppPasswordCreatedResponse>, UsersError> {
+    let (row, secret) = fresh_app_password(deps, user_id, name)?;
     let replaced = deps
         .app_passwords
         .replace_named(row.clone(), MAX_ACTIVE_APP_PASSWORDS)
@@ -1528,10 +1539,10 @@ pub(crate) async fn replace_app_password(
         return Ok(None);
     };
     tracing::info!(
-        user_id = grant.user_id(),
+        user_id,
         app_password_id = %row.id,
         replaced,
-        "app password minted by app connect"
+        "app password minted for an app sign-in"
     );
     Ok(Some(AppPasswordCreatedResponse {
         id: row.id,
@@ -1539,6 +1550,93 @@ pub(crate) async fn replace_app_password(
         secret,
         created_at: row.created_at,
     }))
+}
+
+/// The app that shows Quick Connect code `code`, for its confirmation.
+pub fn describe_quick_connect(
+    deps: &UsersDeps,
+    caller: &Principal,
+    code: &str,
+) -> Result<QuickConnectApp, UsersError> {
+    caller.require_standard_session()?;
+    let asking = deps
+        .quick_connect
+        .asking(code.trim(), clock_now(deps))
+        .ok_or(UsersError::NotFound)?;
+    Ok(QuickConnectApp {
+        app: asking.app,
+        version: asking.version,
+        device: asking.device,
+        device_id: asking.device_id,
+    })
+}
+
+/// Allow a Quick Connect code: the app gets an app password of `caller`
+/// when it next asks. Needs a standard session, as making one by hand does,
+/// and the app the person was shown, so a code that moved on to another app
+/// is not allowed by mistake.
+pub async fn allow_quick_connect(
+    deps: &UsersDeps,
+    caller: &Principal,
+    body: QuickConnectAllow,
+) -> Result<(), UsersError> {
+    caller.require_standard_session()?;
+    let asking = AskingApp {
+        app: body.app.app,
+        version: body.app.version,
+        device: body.app.device,
+        device_id: body.app.device_id,
+    };
+    let name = asking.password_name();
+    let others = deps
+        .app_passwords
+        .list_active_by_user(caller.user_id())
+        .await
+        .map_err(store_internal)?
+        .iter()
+        .filter(|row| row.name != name)
+        .count();
+    if u64::try_from(others).unwrap_or(u64::MAX) >= MAX_ACTIVE_APP_PASSWORDS {
+        return Err(UsersError::Conflict {
+            message: format!(
+                "App-password limit reached ({MAX_ACTIVE_APP_PASSWORDS}). Revoke one before signing in another app."
+            ),
+        });
+    }
+    if !deps
+        .quick_connect
+        .allow(body.code.trim(), &asking, caller.user_id(), clock_now(deps))
+    {
+        return Err(UsersError::NotFound);
+    }
+    tracing::info!(
+        user_id = caller.user_id(),
+        "quick connect allowed for an app"
+    );
+    Ok(())
+}
+
+/// Trade an allowed Quick Connect secret for a new app password, in place of
+/// the same app's old one on that device. `None` when the secret is unknown,
+/// not allowed yet or used, the user is gone, or they are at the cap.
+pub(crate) async fn trade_quick_connect(
+    deps: &UsersDeps,
+    secret: &str,
+) -> Result<Option<String>, UsersError> {
+    let Some(traded) = deps.quick_connect.trade(secret, clock_now(deps)) else {
+        return Ok(None);
+    };
+    let user = deps
+        .users
+        .get_by_id(&traded.user_id)
+        .await
+        .map_err(store_internal)?;
+    if user.is_none() {
+        return Ok(None);
+    }
+    let minted =
+        replace_named_password(deps, &traded.user_id, &traded.asking.password_name()).await?;
+    Ok(minted.map(|created| created.secret))
 }
 
 /// DELETE /me/app-passwords/{id}: revoke one own app password. Foreign or

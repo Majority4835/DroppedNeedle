@@ -598,6 +598,36 @@ pub struct AuthenticateRequest {
     pub pw: String,
 }
 
+/// `AuthenticateWithQuickConnect` body.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+#[serde(default)]
+pub struct QuickConnectLogin {
+    pub secret: String,
+}
+
+/// Query of a Quick Connect poll.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct QuickConnectPollQuery {
+    #[serde(alias = "Secret")]
+    pub secret: String,
+}
+
+/// How a Quick Connect code stands (Jellyfin's `QuickConnectResult`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct QuickConnectResult {
+    pub authenticated: bool,
+    pub secret: String,
+    pub code: String,
+    pub device_id: String,
+    pub device_name: String,
+    pub app_name: String,
+    pub app_version: String,
+    pub date_added: String,
+}
+
 /// POST PlaybackInfo body.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "PascalCase")]

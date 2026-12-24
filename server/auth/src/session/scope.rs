@@ -167,6 +167,8 @@ mod tests {
             "/api/v3/me/email",
             "/api/v3/me/app-passwords",
             "/api/v3/me/app-passwords/{id}",
+            "/api/v3/me/app-passwords/quick-connect",
+            "/api/v3/me/app-passwords/quick-connect/request",
             "/api/v3/me/connections",
             "/api/v3/me/connections/lastfm",
             "/api/v3/me/shares",

@@ -1,18 +1,23 @@
 //! System info, login and user identity routes.
 
 use axum::body::Body;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
+use axum::http::request::Parts;
 use axum::http::{Request, StatusCode};
 use axum::response::Response;
 use droppedneedle_auth::compat_auth::jellyfin::{
-    JellyfinRequest, SessionFacts, authenticate_by_name, extract_client, extract_device,
-    extract_version, login_echo_json, server_id,
+    JellyfinDenied, JellyfinRequest, JellyfinUser, SessionFacts, authenticate_by_name,
+    extract_client, extract_device, extract_version, login_echo_json, server_id,
 };
+use droppedneedle_auth::compat_auth::quick_connect::{AskingApp, Waiting};
 use droppedneedle_auth::session::client_ip::ClientIp;
 use uuid::Uuid;
 
 use super::builders::{self};
-use super::models::{AuthenticateRequest, PublicSystemInfo, SystemInfo};
+use super::models::{
+    AuthenticateRequest, PublicSystemInfo, QuickConnectLogin, QuickConnectPollQuery,
+    QuickConnectResult, SystemInfo,
+};
 use super::router::*;
 
 // ===== System / identity =====
@@ -105,11 +110,6 @@ fn system_architecture() -> &'static str {
     }
 }
 
-/// QuickConnect is unsupported: the literal `false`.
-pub(super) async fn quick_connect() -> Response {
-    raw_json(StatusCode::OK, "false")
-}
-
 /// Signed in only, as on a real server. Nothing to end: the token is the
 /// app password itself, so signing out one device never revokes it for the
 /// others.
@@ -144,6 +144,25 @@ pub(super) async fn authenticate(
         Ok(login) => login,
         Err(_) => return error(StatusCode::BAD_REQUEST),
     };
+    let session = session_facts(&state, &parts);
+    let user = match authenticate_by_name(
+        &state.passwords,
+        &login.username,
+        &login.pw,
+        session.client.as_deref(),
+    )
+    .await
+    {
+        Ok(user) => user,
+        Err(denied) => return denied_response(denied),
+    };
+    signed_in(&state, &user, &login.pw, &session)
+}
+
+/// Who and what signs in: the app's own words in its header, and the
+/// address the limits layer resolved for this request through the
+/// trusted-proxy rule, the caller's own and sent back only to the caller.
+fn session_facts(state: &JellyfinState, parts: &Parts) -> SessionFacts {
     let probe = JellyfinRequest {
         authorization: header(&parts.headers, "authorization"),
         emby_authorization: header(&parts.headers, "x-emby-authorization"),
@@ -152,41 +171,123 @@ pub(super) async fn authenticate(
         query_apikey: None,
         query_api_key: None,
     };
-    let client = extract_client(&probe);
     let (device_name, device_id) = extract_device(&probe);
-    let application_version = extract_version(&probe);
-    // The address the limits layer resolved for this request through the
-    // trusted-proxy rule: the caller's own, sent back only to the caller.
-    let remote_end_point = parts
-        .extensions
-        .get::<ClientIp>()
-        .map(|client| client.0.to_string())
-        .unwrap_or_default();
-    let user = match authenticate_by_name(
-        &state.passwords,
-        &login.username,
-        &login.pw,
-        client.as_deref(),
-    )
-    .await
-    {
-        Ok(user) => user,
-        Err(denied) => return denied_response(denied),
-    };
-    let facts = SessionFacts {
+    SessionFacts {
         id: Uuid::new_v4().simple().to_string(),
-        client,
+        client: extract_client(&probe),
         device_name,
         device_id,
-        signed_in_at: builders::iso_o(Some(unix_now(&state))),
-        application_version,
-        remote_end_point,
-    };
+        signed_in_at: builders::iso_o(Some(unix_now(state))),
+        application_version: extract_version(&probe),
+        remote_end_point: parts
+            .extensions
+            .get::<ClientIp>()
+            .map(|client| client.0.to_string())
+            .unwrap_or_default(),
+    }
+}
+
+/// The sign-in answer: `password` is the token from now on.
+fn signed_in(
+    state: &JellyfinState,
+    user: &JellyfinUser,
+    password: &str,
+    session: &SessionFacts,
+) -> Response {
     let policy = state.settings.jellyfin().policy_facts(&user.role);
     raw_json(
         StatusCode::OK,
-        &login_echo_json(&user, &login.pw, &facts, policy),
+        &login_echo_json(user, password, session, policy),
     )
+}
+
+// ===== Quick Connect =====
+
+/// Quick Connect is on wherever this API is: a code signs nobody in until a
+/// person allows it in DroppedNeedle.
+pub(super) async fn quick_connect() -> Response {
+    raw_json(StatusCode::OK, "true")
+}
+
+fn quick_connect_result(secret: &str, waiting: Waiting) -> Response {
+    json(
+        StatusCode::OK,
+        &QuickConnectResult {
+            authenticated: waiting.allowed,
+            secret: secret.to_owned(),
+            code: waiting.code,
+            device_id: waiting.asking.device_id,
+            device_name: waiting.asking.device,
+            app_name: waiting.asking.app,
+            app_version: waiting.asking.version,
+            date_added: builders::iso_o(Some(waiting.asked_at as f64)),
+        },
+    )
+}
+
+/// `Initiate`: a code for the app to show, and the secret it polls with.
+pub(super) async fn quick_connect_initiate(
+    State(state): State<JellyfinState>,
+    request: Request<Body>,
+) -> Response {
+    let (parts, _) = request.into_parts();
+    let session = session_facts(&state, &parts);
+    let asking = AskingApp::new(
+        session.client,
+        session.application_version,
+        session.device_name,
+        session.device_id,
+    );
+    let now = state.passwords.clock().now_unix();
+    let started = state
+        .passwords
+        .quick_connect()
+        .start(asking, &session.remote_end_point, now);
+    match started {
+        Ok(Some((secret, waiting))) => quick_connect_result(&secret, waiting),
+        Ok(None) => error(StatusCode::TOO_MANY_REQUESTS),
+        Err(cause) => {
+            tracing::error!(%cause, "quick connect code could not be made");
+            error(StatusCode::INTERNAL_SERVER_ERROR)
+        }
+    }
+}
+
+/// `Connect`: whether the code was allowed yet. 404 once it ran out.
+pub(super) async fn quick_connect_poll(
+    State(state): State<JellyfinState>,
+    Query(query): Query<QuickConnectPollQuery>,
+) -> Response {
+    let now = state.passwords.clock().now_unix();
+    match state.passwords.quick_connect().poll(&query.secret, now) {
+        Some(waiting) => quick_connect_result(&query.secret, waiting),
+        None => error(StatusCode::NOT_FOUND),
+    }
+}
+
+/// `AuthenticateWithQuickConnect`: the allowed app gets an app password of
+/// its own as `AccessToken`, in the answer a password sign-in gets.
+pub(super) async fn quick_connect_authenticate(
+    State(state): State<JellyfinState>,
+    request: Request<Body>,
+) -> Response {
+    let (parts, body) = request.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 4 * 1024).await else {
+        return error(StatusCode::BAD_REQUEST);
+    };
+    let Ok(login) = serde_json::from_slice::<QuickConnectLogin>(&bytes) else {
+        return error(StatusCode::BAD_REQUEST);
+    };
+    let session = session_facts(&state, &parts);
+    let traded = state
+        .passwords
+        .trade_quick_connect(&login.secret, session.client.as_deref())
+        .await;
+    match traded {
+        Ok(Some((password, user))) => signed_in(&state, &user, &password, &session),
+        Ok(None) => denied_response(JellyfinDenied::unauthorized()),
+        Err(_) => denied_response(JellyfinDenied::unavailable()),
+    }
 }
 
 /// Now, as unix seconds, by the platform clock.

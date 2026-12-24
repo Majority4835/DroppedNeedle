@@ -4,7 +4,7 @@
 //!
 //! Every client quirk carries its citation in the code; the matrixed clients
 //! are Finamp, Jellify, and Manet only. Swiftfin, Infuse, the web client, Kodi,
-//! Roku, DLNA, QuickConnect flows, PlayOn/remote-control, video/live-TV, and
+//! Roku, DLNA, PlayOn/remote-control, video/live-TV, and
 //! socket-based sessions are explicitly out of contract.
 //!
 //! Modules: [`models`] (wire DTOs), [`params`] (case-insensitive query +

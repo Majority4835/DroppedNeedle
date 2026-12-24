@@ -16,6 +16,7 @@
 		getConnectAppsSettingsQuery,
 		type AppPasswordView
 	} from '$lib/features/profile/queries/connect-apps.svelte';
+	import AppQuickConnect from './AppQuickConnect.svelte';
 	import Button from '$lib/ui/Button.svelte';
 	import ConfirmDialog from '$lib/ui/ConfirmDialog.svelte';
 	import Field from '$lib/ui/Field.svelte';
@@ -152,6 +153,10 @@
 			</tbody>
 		</table>
 	</div>
+{/if}
+
+{#if settingsQuery.data?.jellyfin_enabled}
+	<AppQuickConnect />
 {/if}
 
 <div class="flex max-w-xl flex-wrap items-end gap-2">
