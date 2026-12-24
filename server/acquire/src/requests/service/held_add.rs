@@ -175,9 +175,8 @@ pub(crate) async fn rests_for_season(
             RequestKind::Album => sql::ALBUM_RESTS_FOR_SEASON,
             RequestKind::Track => sql::RECORDING_RESTS_FOR_SEASON,
         };
-        Ok(conn
-            .prepare_cached(statement.text())?
-            .query_row(params![key], |row| row.get(0))?)
+        conn.prepare_cached(statement.text())?
+            .query_row(params![key], |row| row.get(0))
     })
     .await
 }
