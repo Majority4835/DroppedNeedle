@@ -30767,10 +30767,24 @@
             "description": "Allowed"
           },
           "404": {
-            "description": "No app shows this code"
+            "description": "No app shows this code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           },
           "409": {
-            "description": "The caller has the most app passwords allowed"
+            "description": "The caller has the most app passwords allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -30811,7 +30825,14 @@
             }
           },
           "404": {
-            "description": "No app shows this code"
+            "description": "No app shows this code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -72684,7 +72705,8 @@
                 "$ref": "#/components/schemas/LibrarySeason"
               }
             ],
-            "description": "The season the root is for: its music is in the library only while\nthat season is on. `None` keeps it in all year."
+            "description": "The season the root is for: its music is in the library only while\nthat season is on. `None` keeps it in all year.",
+            "default": null
           }
         }
       },

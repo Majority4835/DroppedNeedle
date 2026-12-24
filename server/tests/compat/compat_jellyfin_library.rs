@@ -379,7 +379,7 @@ async fn gates_and_system_routes() {
     let quick = get(&rig, "/jellyfin/QuickConnect/Enabled", None).await;
     assert_eq!(
         (quick.status, quick.body.as_slice()),
-        (StatusCode::OK, &b"false"[..])
+        (StatusCode::OK, &b"true"[..])
     );
     // Signing out needs sign-in, as on a real server, and ends nothing: the
     // token is the app password, which keeps working.

@@ -15449,6 +15449,18 @@ const NO_VIEW: &[(&[&str], &str)] = &[
         "Spotify sync's check of what the server holds decides downloads",
     ),
     (
+        &[
+            "droppedneedle_acquire::requests::sql::ALBUM_RESTS_FOR_SEASON",
+            "droppedneedle_acquire::requests::sql::RECORDING_RESTS_FOR_SEASON",
+        ],
+        "whether the server holds resting season music decides downloads nobody pressed a \
+         button for; the answer names no album",
+    ),
+    (
+        &["droppedneedle_catalog::discover::radio::sql::SEASON_RESTING"],
+        "a station leaves out songs of resting season folders, whoever's they are; none is shown",
+    ),
+    (
         &["droppedneedle_catalog::concerts::sql::LIBRARY_ARTISTS"],
         "the events sweep checks every library artist once for the server; each person's feed \
          keeps their own library (`WHOLE_FEED`)",

@@ -23374,8 +23374,9 @@ export interface components {
             /**
              * @description The season the root is for: its music is in the library only while
              *     that season is on. `None` keeps it in all year.
+             * @default null
              */
-            season?: null | components["schemas"]["LibrarySeason"];
+            season: null | components["schemas"]["LibrarySeason"];
         };
         /** @description Native automatic-scan schedule. */
         LibraryScanSchedule: {
@@ -58123,14 +58124,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
             /** @description The caller has the most app passwords allowed */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
@@ -58161,7 +58166,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
             };
         };
     };
