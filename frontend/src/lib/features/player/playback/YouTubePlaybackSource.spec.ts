@@ -2,10 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { YouTubePlaybackSource } from './YouTubePlaybackSource';
 
-/**
- * YouTube's Developer Policies prohibit background play. The guard lives in this source
- * alone, so local files and the media-server sources keep playing when the page is hidden.
- */
+/** A video plays on while the page is hidden, as local files do. */
 
 const PLAYING = 1;
 const PAUSED = 2;
@@ -81,17 +78,13 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('YouTubePlaybackSource background-play guard', () => {
-	it('pauses while the page is hidden and resumes after, unless the user paused it', async () => {
-		let source = await loadSource();
+describe('YouTubePlaybackSource in the background', () => {
+	it('plays on when the page is hidden, and pauses only when asked', async () => {
+		const source = await loadSource();
 		setVisibility('hidden');
-		expect(player.pauseVideo).toHaveBeenCalledTimes(1);
 		setVisibility('visible');
-		expect(player.playVideo).toHaveBeenCalledTimes(1);
-		source.destroy();
+		expect(player.pauseVideo).not.toHaveBeenCalled();
 
-		vi.clearAllMocks();
-		source = await loadSource();
 		source.pause();
 		setVisibility('hidden');
 		setVisibility('visible');
@@ -99,35 +92,13 @@ describe('YouTubePlaybackSource background-play guard', () => {
 		source.destroy();
 	});
 
-	it('never autoplays when the page is already hidden at load', async () => {
-		(globalThis.document as unknown as { visibilityState: string }).visibilityState = 'hidden';
-
-		const source = await loadSource();
-
-		expect(lastPlayerVars.autoplay).toBe(0);
-		source.destroy();
-	});
-
-	it('refuses a play request issued while the page is hidden', async () => {
-		const source = await loadSource();
-
+	it('starts the next video and takes a play request while the page is hidden', async () => {
 		setVisibility('hidden');
-		vi.clearAllMocks();
+		const source = await loadSource();
+		expect(lastPlayerVars.autoplay).toBe(1);
+
 		source.play();
-
-		expect(player.playVideo).not.toHaveBeenCalled();
-
-		setVisibility('visible');
 		expect(player.playVideo).toHaveBeenCalledTimes(1);
 		source.destroy();
-	});
-
-	it('removes its listener on destroy', async () => {
-		const source = await loadSource();
-		expect(visibilityListeners).toHaveLength(1);
-
-		source.destroy();
-
-		expect(visibilityListeners).toHaveLength(0);
 	});
 });
