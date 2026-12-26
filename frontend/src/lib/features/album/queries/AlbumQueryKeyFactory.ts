@@ -25,6 +25,7 @@ export const AlbumQueryKeyFactory = {
 	about: (albumId: string) => key(SHARED, 'albums', 'about', albumId),
 	youtubeLink: (albumId: string) => key(SHARED, 'albums', 'youtube-link', albumId),
 	youtubeTrackLinks: (albumId: string) => key(SHARED, 'albums', 'youtube-track-links', albumId),
+	purchaseOptionsPrefix: () => key(SHARED, 'albums', 'purchase-options'),
 	purchaseOptions: (mbid: string) => key(SHARED, 'albums', 'purchase-options', mbid),
 	pluginDetails: (mbid: string) => key(SHARED, 'albums', 'plugin-details', mbid)
 };

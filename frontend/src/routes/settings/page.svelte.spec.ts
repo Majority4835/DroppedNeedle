@@ -53,7 +53,7 @@ it('finds a setting by another word for it and lands on it, asking before an edi
 			update_available: false
 		},
 		'GET /api/v3/settings/wrapped': { api_key: '' },
-		'GET /api/v3/settings/get-it': { store_region: 'US' }
+		'GET /api/v3/settings/get-it': { show_links: true, store_region: 'US' }
 	});
 	await renderWithQuery(SettingsPage, {});
 

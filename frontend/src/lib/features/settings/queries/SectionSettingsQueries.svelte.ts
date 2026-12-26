@@ -12,6 +12,7 @@ import { SettingsQueryKeyFactory } from './SettingsQueryKeyFactory';
 import {
 	anyArtistChanged,
 	authProvidersChanged,
+	buyLinksChanged,
 	concertsChanged,
 	createAppMutation,
 	importFolderChanged,
@@ -113,7 +114,8 @@ export const createSaveEventsSettingsMutation = events.save;
 const getIt = section<GetItSettings>(
 	'get-it',
 	(signal) => api.v3.GET(v3('/api/v3/settings/get-it'), { signal }),
-	(body) => api.v3.PUT(v3('/api/v3/settings/get-it'), body)
+	(body) => api.v3.PUT(v3('/api/v3/settings/get-it'), body),
+	() => [buyLinksChanged()]
 );
 export const getGetItSettingsQuery = getIt.query;
 export const createSaveGetItSettingsMutation = getIt.save;

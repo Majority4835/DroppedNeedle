@@ -15,6 +15,7 @@
 	import QueryBoundary from '$lib/ui/QueryBoundary.svelte';
 	import SaveBar from '$lib/ui/SaveBar.svelte';
 	import SelectField from '$lib/ui/SelectField.svelte';
+	import ToggleRow from '$lib/ui/ToggleRow.svelte';
 	import { createSettingsSection } from '$lib/ui/settingsSection.svelte';
 	import CustomCardsSection from './CustomCardsSection.svelte';
 	import { CODE_CARD_POLICIES } from './customCards';
@@ -110,9 +111,11 @@
 				<SettingsValue
 					loading={!getIt.saved && !getIt.isError}
 					failed={!getIt.saved && getIt.isError}
-					text={REGIONS.find((region) => region.value === getIt.saved?.store_region)?.label ??
-						getIt.saved?.store_region}
-					quiet="store for iTunes links"
+					text={getIt.saved?.show_links === false
+						? 'Off'
+						: (REGIONS.find((region) => region.value === getIt.saved?.store_region)?.label ??
+							getIt.saved?.store_region)}
+					quiet={getIt.saved?.show_links === false ? undefined : 'store for iTunes links'}
 				/>
 			{/snippet}
 			<QueryBoundary query={getIt} what="the buy link settings">
@@ -121,11 +124,17 @@
 						Album pages list Bandcamp first, then other stores, with an iTunes link when MusicBrainz
 						has none.
 					</p>
+					<ToggleRow
+						label="Show buy links"
+						description="Where to buy on album pages and Support the artist on artist pages, for everyone."
+						bind:checked={draft.show_links}
+					/>
 					<div class="max-w-xs">
 						<SelectField
 							label="Store region"
 							bind:value={draft.store_region}
 							options={REGIONS}
+							disabled={!draft.show_links}
 							help="The storefront iTunes links point to."
 							error={getIt.fieldError('store_region', 'Store region')}
 						/>

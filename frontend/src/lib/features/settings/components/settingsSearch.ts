@@ -567,7 +567,10 @@ const SEARCH: Record<SettingsBlockId, SearchBlock> = {
 		label: 'Buy links',
 		icon: ShoppingBag,
 		words: 'get it where to buy bandcamp itunes store shop',
-		settings: [['Store region', 'country']]
+		settings: [
+			['Show buy links', 'hide disable turn off support the artist'],
+			['Store region', 'country']
+		]
 	},
 	status: {
 		label: 'Status',

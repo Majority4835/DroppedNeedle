@@ -50,6 +50,10 @@ pub trait CatalogSettings: Send + Sync {
     /// Two-letter store region for purchase lookups; `None` while it does
     /// not read.
     fn store_region(&self) -> Option<String>;
+    /// Whether pages show buy links; `None` while it does not read.
+    fn buy_links_shown(&self) -> Option<bool> {
+        Some(true)
+    }
     /// How to pick an edition of an album the library does not hold;
     /// `None` while the preferences do not read.
     fn edition_preferences(&self) -> Option<droppedneedle_library::edition_prefs::Preferences> {
@@ -146,6 +150,10 @@ impl CatalogSettings for LiveCatalogSettings {
 
     fn store_region(&self) -> Option<String> {
         self.editions.store_region()
+    }
+
+    fn buy_links_shown(&self) -> Option<bool> {
+        self.editions.buy_links_shown()
     }
 
     fn edition_preferences(&self) -> Option<droppedneedle_library::edition_prefs::Preferences> {

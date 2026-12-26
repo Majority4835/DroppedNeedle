@@ -1351,6 +1351,12 @@ impl Catalog {
         fallback_name: &str,
     ) -> Result<ArtistPurchaseOptionsResponse, CatalogError> {
         let mbid = checked_mbid(raw_mbid, "artist")?;
+        if !self.buy_links_shown()? {
+            return Ok(ArtistPurchaseOptionsResponse {
+                hidden: true,
+                ..ArtistPurchaseOptionsResponse::default()
+            });
+        }
         let detail = match self
             .artist_detail(&mbid, RequestPriority::UserInitiated)
             .await
@@ -1376,6 +1382,7 @@ impl Catalog {
                     mapping::quote_plus(&name)
                 )
             },
+            hidden: false,
         })
     }
 }

@@ -16,6 +16,7 @@ export const ArtistQueryKeyFactory = {
 	ownedReleases: (userId: UserId, id: string) =>
 		key(userScope(userId), 'artist', id, 'owned-releases'),
 	imageCredit: (mbid: string) => key(SHARED, 'artist', 'image-credit', mbid),
+	purchaseOptionsPrefix: () => key(SHARED, 'artist', 'purchase-options'),
 	purchaseOptions: (mbid: string) => key(SHARED, 'artist', 'purchase-options', mbid),
 	topAlbums: (userId: UserId, id: string, source: ListenSource = 'listenbrainz') =>
 		key(userScope(userId), 'artist', id, 'top-albums', { source }),

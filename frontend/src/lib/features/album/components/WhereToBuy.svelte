@@ -85,85 +85,87 @@
 	</Button>
 {/snippet}
 
-<!-- Always renders: worst case it offers the Bandcamp search.
+<!-- Renders unless an admin turned buy links off: worst case it offers the Bandcamp search.
      One line collapsed, above the track list; expand for every store + groups. -->
-<Card as="section" variant="bordered" padding="sm" aria-label="Where to buy">
-	<div class="flex flex-wrap items-center gap-2">
-		<div class="flex items-center gap-1.5">
-			<ShoppingBag class="h-4 w-4 text-primary" aria-hidden="true" />
-			<h2 class="text-sm font-bold tracking-wide uppercase">Where to buy</h2>
-		</div>
+{#if !options?.hidden}
+	<Card as="section" variant="bordered" padding="sm" aria-label="Where to buy">
+		<div class="flex flex-wrap items-center gap-2">
+			<div class="flex items-center gap-1.5">
+				<ShoppingBag class="h-4 w-4 text-primary" aria-hidden="true" />
+				<h2 class="text-sm font-bold tracking-wide uppercase">Where to buy</h2>
+			</div>
 
-		{#if optionsQuery.isLoading}
-			<div class="skeleton h-6 w-24 rounded-full"></div>
-			<div class="skeleton h-6 w-20 rounded-full"></div>
-		{:else}
-			{#each preview as link (link.url)}
-				{@render storeLink(link, true)}
-			{/each}
-			{#if !hasDirectLinks && options?.bandcamp_search_url}
-				<Button
-					size="xs"
-					pill
-					icon={Search}
-					href={options.bandcamp_search_url}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					Search Bandcamp
-				</Button>
-			{/if}
-			{#if hasDirectLinks}
-				<Button
-					variant="ghost"
-					size="xs"
-					icon={expanded ? ChevronUp : ChevronDown}
-					onclick={() => (expanded = !expanded)}
-					aria-expanded={expanded}
-				>
-					{expanded ? 'Less' : hiddenCount > 0 ? `${hiddenCount} more` : 'Details'}
-				</Button>
-			{/if}
-		{/if}
-	</div>
-
-	{#if expanded && options}
-		<div class="mt-3 space-y-3 border-t border-base-content/10 pt-3">
-			{#each groups as group (group.title)}
-				{#if group.links.length}
-					{@const GroupIcon = group.icon}
-					<div>
-						<h3
-							class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase"
-						>
-							<GroupIcon class="h-3.5 w-3.5" aria-hidden="true" />
-							{group.title}
-						</h3>
-						<div class="flex flex-wrap gap-2">
-							{#each group.links as link (link.url)}
-								{@render storeLink(link)}
-							{/each}
-						</div>
-					</div>
+			{#if optionsQuery.isLoading}
+				<div class="skeleton h-6 w-24 rounded-full"></div>
+				<div class="skeleton h-6 w-20 rounded-full"></div>
+			{:else}
+				{#each preview as link (link.url)}
+					{@render storeLink(link, true)}
+				{/each}
+				{#if !hasDirectLinks && options?.bandcamp_search_url}
+					<Button
+						size="xs"
+						pill
+						icon={Search}
+						href={options.bandcamp_search_url}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Search Bandcamp
+					</Button>
 				{/if}
-			{/each}
-
-			{#if options.bandcamp_search_url}
-				<Button
-					size="xs"
-					pill
-					icon={Search}
-					href={options.bandcamp_search_url}
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					Search Bandcamp
-				</Button>
+				{#if hasDirectLinks}
+					<Button
+						variant="ghost"
+						size="xs"
+						icon={expanded ? ChevronUp : ChevronDown}
+						onclick={() => (expanded = !expanded)}
+						aria-expanded={expanded}
+					>
+						{expanded ? 'Less' : hiddenCount > 0 ? `${hiddenCount} more` : 'Details'}
+					</Button>
+				{/if}
 			{/if}
-
-			<p class="text-[11px] text-muted">
-				Buy it once, own it forever - your purchase supports the artist.
-			</p>
 		</div>
-	{/if}
-</Card>
+
+		{#if expanded && options}
+			<div class="mt-3 space-y-3 border-t border-base-content/10 pt-3">
+				{#each groups as group (group.title)}
+					{#if group.links.length}
+						{@const GroupIcon = group.icon}
+						<div>
+							<h3
+								class="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase"
+							>
+								<GroupIcon class="h-3.5 w-3.5" aria-hidden="true" />
+								{group.title}
+							</h3>
+							<div class="flex flex-wrap gap-2">
+								{#each group.links as link (link.url)}
+									{@render storeLink(link)}
+								{/each}
+							</div>
+						</div>
+					{/if}
+				{/each}
+
+				{#if options.bandcamp_search_url}
+					<Button
+						size="xs"
+						pill
+						icon={Search}
+						href={options.bandcamp_search_url}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Search Bandcamp
+					</Button>
+				{/if}
+
+				<p class="text-[11px] text-muted">
+					Buy it once, own it forever - your purchase supports the artist.
+				</p>
+			</div>
+		{/if}
+	</Card>
+{/if}

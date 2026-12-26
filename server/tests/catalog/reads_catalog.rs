@@ -622,7 +622,8 @@ async fn artist_header_reads_musicbrainz_once_and_flags_the_library() {
                 {"store": "bandcamp", "label": "Bandcamp", "url": "https://radiohead.bandcamp.com/", "kind": "digital"},
                 {"store": "other", "label": "store.radiohead.com", "url": "https://store.radiohead.com/", "kind": "physical"}
             ],
-            "bandcamp_search_url": "https://bandcamp.com/search?q=Radiohead&item_type=b"
+            "bandcamp_search_url": "https://bandcamp.com/search?q=Radiohead&item_type=b",
+            "hidden": false
         })
     );
 
@@ -1206,6 +1207,33 @@ async fn album_page_shows_the_owned_edition_and_where_to_buy() {
         stores["bandcamp_search_url"],
         "https://bandcamp.com/search?q=Radiohead+OK+Computer&item_type=a"
     );
+}
+
+/// With buy links off both pages are told so and nothing outside is asked.
+#[tokio::test]
+async fn buy_links_off_looks_nothing_up() {
+    let fixtures = Fixtures::start().await;
+    let mut settings = test_settings(format!("{}/mb/ws/2", fixtures.base));
+    settings.buy_links = false;
+    let (app, _auth) = app_seeded_with_settings(&fixtures, settings, &[]).await;
+
+    let album = get(
+        &app,
+        &format!("/api/v3/albums/{OK_COMPUTER}/purchase-options"),
+    )
+    .await;
+    let artist = get(&app, &format!("/api/v3/artists/{ARTIST}/purchase-options")).await;
+
+    assert_eq!(
+        album,
+        json!({"digital": [], "physical": [], "free": [], "bandcamp_search_url": "", "hidden": true})
+    );
+    assert_eq!(
+        artist,
+        json!({"links": [], "bandcamp_search_url": "", "hidden": true})
+    );
+    assert_eq!(fixtures.hits(&format!("/mb/ws/2/artist/{ARTIST}")), 0);
+    assert_eq!(fixtures.hits("/itunes/search"), 0);
 }
 
 #[tokio::test]

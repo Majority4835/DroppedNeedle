@@ -398,6 +398,10 @@ const EXPECTED: Record<keyof typeof EFFECTS, Sweep[]> = {
 		key(U, 'albums', 'editions', 'job'),
 		key('shared', 'albums', 'purchase-options', 'job')
 	],
+	buyLinksChanged: [
+		key('shared', 'albums', 'purchase-options'),
+		key('shared', 'artist', 'purchase-options')
+	],
 	editionPlansChanged: [key(U, 'library', 'catalog', 'edition', 'job', 'plan')],
 	albumHistoryChanged: [key(U, 'library', 'catalog', 'album-history', 'job')],
 	favoritesChanged: [

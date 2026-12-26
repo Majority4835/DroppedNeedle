@@ -218,18 +218,21 @@ pub enum AudioFormat {
     Opus,
 }
 
-/// Store-region settings.
+/// Buy link settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(default)]
 pub struct GetIt {
     /// Two-letter store region.
     pub store_region: String,
+    /// Whether album and artist pages show where to buy the music.
+    pub show_links: bool,
 }
 
 impl Default for GetIt {
     fn default() -> Self {
         Self {
             store_region: "US".to_owned(),
+            show_links: true,
         }
     }
 }

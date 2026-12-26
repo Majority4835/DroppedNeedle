@@ -11174,9 +11174,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the store-region settings. */
+        /** Read the buy link settings. */
         get: operations["get_get_it"];
-        /** Save the store-region settings. */
+        /** Save the buy link settings. */
         put: operations["put_get_it"];
         post?: never;
         delete?: never;
@@ -15227,6 +15227,11 @@ export interface components {
         ArtistPurchaseOptionsResponse: {
             /** @description Bandcamp search for the artist, empty when the name is unknown. */
             bandcamp_search_url: string;
+            /**
+             * @description An admin turned buy links off: nothing was looked up and the page
+             *     shows no store section.
+             */
+            hidden: boolean;
             /** @description Store pages. */
             links: components["schemas"]["PurchaseLink"][];
         };
@@ -21030,8 +21035,13 @@ export interface components {
             /** @description Genres by descending track count, name tiebreak. */
             items: components["schemas"]["GenreView"][];
         };
-        /** @description Store-region settings. */
+        /** @description Buy link settings. */
         GetIt: {
+            /**
+             * @description Whether album and artist pages show where to buy the music.
+             * @default true
+             */
+            show_links: boolean;
             /**
              * @description Two-letter store region.
              * @default US
@@ -29306,6 +29316,11 @@ export interface components {
             digital: components["schemas"]["PurchaseLink"][];
             /** @description Free downloads. */
             free: components["schemas"]["PurchaseLink"][];
+            /**
+             * @description An admin turned buy links off: nothing was looked up and the page
+             *     shows no store section.
+             */
+            hidden: boolean;
             /** @description Mail-order stores. */
             physical: components["schemas"]["PurchaseLink"][];
         };

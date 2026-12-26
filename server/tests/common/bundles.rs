@@ -339,6 +339,7 @@ pub struct TestCatalogSettings {
     pub advanced: AdvancedSettings,
     pub listenbrainz_enabled: bool,
     pub store_region: Option<String>,
+    pub buy_links: bool,
     pub edition_preferences: Option<droppedneedle_library::edition_prefs::Preferences>,
     pub spotify_app: Option<droppedneedle_kernel::runtime_config::secret_sections::SpotifySettings>,
     pub youtube_on: bool,
@@ -362,6 +363,7 @@ impl TestCatalogSettings {
             advanced: AdvancedSettings::default(),
             listenbrainz_enabled: false,
             store_region: None,
+            buy_links: true,
             edition_preferences: Some(droppedneedle_library::edition_prefs::Preferences::default()),
             spotify_app: None,
             youtube_on: false,
@@ -389,6 +391,7 @@ impl TestCatalogSettings {
             advanced: AdvancedSettings::default(),
             listenbrainz_enabled: false,
             store_region: None,
+            buy_links: true,
             edition_preferences: Some(droppedneedle_library::edition_prefs::Preferences::default()),
             spotify_app: None,
             youtube_on: false,
@@ -465,6 +468,10 @@ impl CatalogSettings for TestCatalogSettings {
 
     fn store_region(&self) -> Option<String> {
         self.store_region.clone()
+    }
+
+    fn buy_links_shown(&self) -> Option<bool> {
+        Some(self.buy_links)
     }
 
     fn edition_preferences(&self) -> Option<droppedneedle_library::edition_prefs::Preferences> {

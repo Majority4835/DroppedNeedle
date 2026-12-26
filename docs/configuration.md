@@ -138,7 +138,7 @@ Settings holds what applies to everyone on the server and is for admins. What ap
 | Who arranges Home, and the house layout | Settings > Home and look > Home layout |
 | Who may make Code cards for Home, the plugin routes they may call and the named feeds they read, see [Custom cards](custom-cards.md#for-admins) | Settings > Home and look > Code cards |
 | Site CSS for every signed-in page, and whether people may add their own | Settings > Home and look > Site CSS |
-| Buy links | Settings > Home and look > Buy links |
+| Buy links on or off for everyone, and the store region iTunes links use | Settings > Home and look > Buy links |
 | Current server problems, worst first ([Health](health.md)), and the setup checklist until it is done | Settings > Health |
 | Outbound provider calls, rate limits, background jobs, recent problems (by error ref) and support bundle download | Settings > Health > Diagnostics |
 | Database backups | Settings > Backups |

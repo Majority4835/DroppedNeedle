@@ -763,6 +763,11 @@ export const EFFECTS = {
 		{ key: AlbumQueryKeyFactory.editions(userId, group) },
 		{ key: AlbumQueryKeyFactory.purchaseOptions(group) }
 	],
+	/** Where to buy any album or artist: buy links were turned on or off, or the store region changed. */
+	buyLinksChanged: (): Sweep[] => [
+		{ key: AlbumQueryKeyFactory.purchaseOptionsPrefix() },
+		{ key: ArtistQueryKeyFactory.purchaseOptionsPrefix() }
+	],
 	/** What taking each edition would do to one album's files. */
 	editionPlansChanged: (userId: UserId, localId: string): Sweep[] => [
 		{ key: LibraryQueryKeyFactory.catalog.editionPlanPrefix(userId, localId) }
@@ -865,6 +870,7 @@ export const userImportCandidatesChanged = fact('userImportCandidatesChanged');
 export const userQuotaChanged = fact('userQuotaChanged');
 export const albumReread = fact('albumReread');
 export const albumHeaderChanged = fact('albumHeaderChanged');
+export const buyLinksChanged = fact('buyLinksChanged');
 export const albumCoverRefreshed = fact('albumCoverRefreshed');
 export const appPasswordsChanged = fact('appPasswordsChanged');
 export const sharesChanged = fact('sharesChanged');

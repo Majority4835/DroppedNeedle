@@ -269,9 +269,9 @@ section_routes! {
             (status = 400, description = "An app's id, name or return address is not allowed, or there are more than eight");
     }
     plain GetIt at "/api/v3/settings/get-it", read admin, write admin {
-        get get_get_it: "Read the store-region settings."
+        get get_get_it: "Read the buy link settings."
             => "Store-region settings";
-        put put_get_it: "Save the store-region settings."
+        put put_get_it: "Save the buy link settings."
             => "Saved settings";
     }
     plain EditionPreferences at "/api/v3/settings/edition-preferences", read admin, write admin {

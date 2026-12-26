@@ -1244,6 +1244,15 @@ impl Catalog {
         self.album_basic(view, &id).await
     }
 
+    /// Whether pages show buy links. An error while the setting cannot be
+    /// read, never a guess.
+    pub(super) fn buy_links_shown(&self) -> Result<bool, CatalogError> {
+        self.upstream()
+            .settings()
+            .buy_links_shown()
+            .ok_or_else(|| CatalogError::Internal("buy link settings cannot be read".to_owned()))
+    }
+
     /// The purchase cache key: per MusicBrainz source, store region and set
     /// of extra link providers.
     fn purchase_key(&self, mbid: &str, region: &str) -> CacheKey {
@@ -1265,11 +1274,17 @@ impl Catalog {
     /// extra links from purchase-link providers, an iTunes match when
     /// nothing so far is a download store, and a Bandcamp search as the
     /// floor. Kept a week; an answer missing iTunes because iTunes failed
-    /// is not kept.
+    /// is not kept. With buy links off nothing is looked up.
     pub async fn album_purchase_options(
         &self,
         raw_id: &str,
     ) -> Result<PurchaseOptionsResponse, CatalogError> {
+        if !self.buy_links_shown()? {
+            return Ok(PurchaseOptionsResponse {
+                hidden: true,
+                ..PurchaseOptionsResponse::default()
+            });
+        }
         let id = self.album_id(raw_id).await?;
         // Keyed by the resolved group, so refresh and pin changes (which
         // drop the group's key) reach answers asked for by a release id.
@@ -1402,6 +1417,7 @@ impl Catalog {
                 physical: split(PurchaseKind::Physical),
                 free: split(PurchaseKind::Free),
                 bandcamp_search_url: bandcamp_album_search(&format!("{artist} {}", group.title)),
+                hidden: false,
             },
             complete,
         ))

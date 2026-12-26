@@ -258,6 +258,7 @@ function routes(): FakeApi {
 			bandcamp_search_url: 'https://bandcamp.com/search?q=Daylight%20Hours',
 			digital: [],
 			free: [],
+			hidden: false,
 			physical: []
 		},
 		'GET /api/v3/youtube/link/{album_id}': undefined,

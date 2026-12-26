@@ -84,6 +84,11 @@ impl LivePreferences {
             .read()
             .map(|section| section.store_region.clone())
     }
+
+    /// Whether pages show buy links now, or `None` while it does not read.
+    pub fn buy_links_shown(&self) -> Option<bool> {
+        self.get_it.read().map(|section| section.show_links)
+    }
 }
 
 /// What the preferences look at on one edition.

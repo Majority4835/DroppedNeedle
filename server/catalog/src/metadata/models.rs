@@ -540,6 +540,9 @@ pub struct PurchaseOptionsResponse {
     pub free: Vec<PurchaseLink>,
     /// Bandcamp search for the album, always present as the fallback.
     pub bandcamp_search_url: String,
+    /// An admin turned buy links off: nothing was looked up and the page
+    /// shows no store section.
+    pub hidden: bool,
 }
 
 /// `GET /albums/{album_id}/plugin-details`: what metadata plugins add
@@ -566,6 +569,9 @@ pub struct ArtistPurchaseOptionsResponse {
     pub links: Vec<PurchaseLink>,
     /// Bandcamp search for the artist, empty when the name is unknown.
     pub bandcamp_search_url: String,
+    /// An admin turned buy links off: nothing was looked up and the page
+    /// shows no store section.
+    pub hidden: bool,
 }
 
 /// `GET /albums/{album_id}/basic`: the album header.

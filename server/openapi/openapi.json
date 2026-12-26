@@ -43853,7 +43853,7 @@
         "tags": [
           "settings"
         ],
-        "summary": "Read the store-region settings.",
+        "summary": "Read the buy link settings.",
         "operationId": "get_get_it",
         "responses": {
           "200": {
@@ -43879,7 +43879,7 @@
         "tags": [
           "settings"
         ],
-        "summary": "Save the store-region settings.",
+        "summary": "Save the buy link settings.",
         "operationId": "put_get_it",
         "requestBody": {
           "content": {
@@ -55197,12 +55197,17 @@
         "description": "`GET /artists/{artist_mbid}/purchase-options`: the artist's own store\npages (Bandcamp, merch shop).",
         "required": [
           "links",
-          "bandcamp_search_url"
+          "bandcamp_search_url",
+          "hidden"
         ],
         "properties": {
           "bandcamp_search_url": {
             "type": "string",
             "description": "Bandcamp search for the artist, empty when the name is unknown."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "An admin turned buy links off: nothing was looked up and the page\nshows no store section."
           },
           "links": {
             "type": "array",
@@ -67950,8 +67955,13 @@
       },
       "GetIt": {
         "type": "object",
-        "description": "Store-region settings.",
+        "description": "Buy link settings.",
         "properties": {
+          "show_links": {
+            "type": "boolean",
+            "description": "Whether album and artist pages show where to buy the music.",
+            "default": true
+          },
           "store_region": {
             "type": "string",
             "description": "Two-letter store region.",
@@ -86084,7 +86094,8 @@
           "digital",
           "physical",
           "free",
-          "bandcamp_search_url"
+          "bandcamp_search_url",
+          "hidden"
         ],
         "properties": {
           "bandcamp_search_url": {
@@ -86104,6 +86115,10 @@
               "$ref": "#/components/schemas/PurchaseLink"
             },
             "description": "Free downloads."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "An admin turned buy links off: nothing was looked up and the page\nshows no store section."
           },
           "physical": {
             "type": "array",
