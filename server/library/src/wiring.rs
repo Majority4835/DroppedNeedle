@@ -1280,7 +1280,7 @@ impl LibraryServices {
     }
 
     /// Startup recovery: publish reconcile (resume-or-compensate, never
-    /// half-apply) plus identify job requeue. Scan recovery runs in the
+    /// half-apply), identify job requeue, and stored genre keys. Scan recovery runs in the
     /// supervisor preamble. Re-running after a clean shutdown is a no-op.
     /// Never fails boot: a publish journal that cannot be reconciled is
     /// logged and left for an administrator, and managed writes stay
@@ -1288,6 +1288,13 @@ impl LibraryServices {
     pub async fn run_recovery(&self) -> LibraryRecovery {
         let recoveries = self.publishing.recover().await;
         self.identification.recover().await;
+        match crate::genre_keys::refresh(&self.setup.db).await {
+            Ok(0) => {}
+            Ok(moved) => tracing::info!(moved, "genre names joined"),
+            Err(error) => {
+                tracing::warn!(%error, "genre names were not joined; the next start tries again");
+            }
+        }
         LibraryRecovery {
             publish_recoveries: recoveries,
         }

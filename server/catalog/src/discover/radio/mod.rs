@@ -49,7 +49,7 @@ use super::feedback::Feedback;
 use super::listening::{ArtistRow, Ask, ListenSource, ListeningData, SourcePolicy};
 use super::ownership;
 use super::page::build::daily_shuffler;
-use super::page::library::{LibraryReads, fold};
+use super::page::library::LibraryReads;
 use super::page::shelves;
 use super::queue::build::{
     AlbumCard, BuildContext, VARIOUS_ARTISTS_MBID, is_various_artists, normalize,
@@ -70,6 +70,7 @@ use crate::metadata::error::CatalogError;
 use droppedneedle_kernel::clock::Clock;
 use droppedneedle_kernel::runtime_config::Live;
 use droppedneedle_kernel::runtime_config::secret_sections::{AdvancedSettings, YouTubeConnection};
+use droppedneedle_library::management::genre::genre_key;
 use droppedneedle_library::sound::{SoundError, SoundSearch};
 use droppedneedle_providers::error::ProviderError;
 use droppedneedle_providers::musicbrainz::is_valid_mbid;
@@ -423,7 +424,7 @@ impl LiveRadio {
             .artists_for_genres(view, &[genre.to_owned()])
             .await
         {
-            Ok(mut by_genre) => by_genre.remove(&fold(genre)).unwrap_or_default(),
+            Ok(mut by_genre) => by_genre.remove(&genre_key(genre)).unwrap_or_default(),
             Err(cause) => {
                 tracing::warn!(%cause, "radio genre index read failed");
                 Vec::new()
@@ -1510,7 +1511,7 @@ impl LiveRadio {
         let mut seen = HashSet::new();
         'artists: for artist in &profile.artist_mbids {
             for genre in profile.genre_distribution.get(artist).into_iter().flatten() {
-                if seen.insert(genre.to_lowercase()) {
+                if seen.insert(genre_key(genre)) {
                     genres.push(genre.clone());
                 }
                 if genres.len() >= 4 {

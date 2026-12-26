@@ -2141,6 +2141,47 @@ async fn journal_on_a_removed_root_waits() {
     );
 }
 
+/// A library scanned before a genre's names were joined has them joined by
+/// the next start, each tag's own spelling kept and a track tagged with two
+/// of them holding the genre once.
+#[tokio::test]
+async fn genre_names_are_joined_at_start() {
+    let (scratch, first, music) = bare_library("lib-genre-keys").await;
+    plant(&music, "album/01.flac", "flac_full_01.flac");
+    plant(&music, "album/02.flac", "flac_full_02.flac");
+    add_music_root(&first, &music).await;
+    first
+        .scan_store
+        .db()
+        .run_sql(
+            "DELETE FROM local_track_genres; \
+             INSERT INTO local_track_genres (local_track_id, position, name, folded_name, source) \
+             SELECT id, 0, 'Hip-Hop/Rap', 'hip-hop/rap', 'local' FROM local_tracks; \
+             INSERT INTO local_track_genres (local_track_id, position, name, folded_name, source) \
+             SELECT id, 1, 'Hip Hop', 'hip hop', 'local' FROM local_tracks \
+             WHERE relative_path = 'album/01.flac';",
+        )
+        .expect("old keys seed");
+    drop(first);
+
+    let library = open_library(&scratch).await;
+    crate::common::library::services(&library)
+        .run_recovery()
+        .await;
+
+    let count = |sql: &str| library.scan_store.db().query_i64(sql).expect("genres read");
+    assert_eq!(count("SELECT COUNT(*) FROM local_track_genres"), 2);
+    assert_eq!(
+        count("SELECT COUNT(*) FROM local_track_genres WHERE folded_name = 'hip hop'"),
+        2
+    );
+    assert_eq!(
+        count("SELECT COUNT(*) FROM local_track_genres WHERE name = 'Hip-Hop/Rap'"),
+        1,
+        "the tag's own spelling stays"
+    );
+}
+
 /// Identification state is durable: a job the scan queued survives a
 /// restart, and a curator's approval stays a manual identity after the
 /// next one.

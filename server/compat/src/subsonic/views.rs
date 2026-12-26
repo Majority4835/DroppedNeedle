@@ -5,6 +5,8 @@
 
 use std::path::{Component, Path};
 
+use droppedneedle_library::management::genre::genre_key;
+
 use super::ids::{IdKind, cover_id, encode};
 use super::models::{
     SAlbumID3, SArtist, SArtistID3, SChild, SDiscTitle, SGenre, SItemDate, SItemGenre, SReplayGain,
@@ -49,11 +51,12 @@ pub fn played_iso(value: Option<&str>) -> Option<String> {
     }
 }
 
-/// Genre slug: lowercase, runs of non-alphanumerics become `-`.
+/// Genre slug, one per genre however its tags spell it: lowercase, runs of
+/// non-alphanumerics become `-`.
 pub fn genre_slug(name: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
-    for c in name.to_lowercase().chars() {
+    for c in genre_key(name).chars() {
         if c.is_ascii_alphanumeric() {
             out.push(c);
             dash = false;

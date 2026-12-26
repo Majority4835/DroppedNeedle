@@ -3,6 +3,7 @@
 //! a file.
 
 use super::*;
+use crate::management::genre::genre_key;
 
 /// What a newly seen file is matched on against tracks whose files went
 /// away.
@@ -531,7 +532,7 @@ fn upsert_track_row(
             i64::from(resolved.track_number),
             resolved.year,
             tag.genre,
-            tag.genre.as_deref().map(fold_text),
+            tag.genre.as_deref().map(genre_key),
             tag.release_type,
             tag.title_sort,
             tag.artist_sort,
@@ -784,7 +785,7 @@ fn sync_edition_credits_and_genres(
             track_id,
             position as i64,
             genre.trim(),
-            fold_text(genre),
+            genre_key(genre),
             tag_revision,
             GenreSource::Local,
         ])?;

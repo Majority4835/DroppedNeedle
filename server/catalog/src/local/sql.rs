@@ -724,7 +724,7 @@ droppedneedle_kernel::sql! {
     /// indexed tracks and art of its own.
     family ARTIST_ART_IN = artist_art_in;
     /// Genres by track count, name tiebreak.
-    pub(super) GENRES = "SELECT g.folded_name AS folded_name, MIN(g.name) AS name, \
+    pub(super) GENRES = "SELECT g.folded_name AS folded_name, MIN(g.name) AS name, MAX(g.name) AS last_name, \
         COUNT(*) AS track_count, COUNT(DISTINCT t.local_album_id) AS album_count \
         FROM local_track_genres g \
         JOIN local_tracks t ON t.id = g.local_track_id AND " + LIVE_TRACK + " \

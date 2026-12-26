@@ -133,7 +133,7 @@ fn filtered(
     let genre = filter
         .genre
         .as_deref()
-        .map(|text| droppedneedle_kernel::db::fold_text(text.trim()))
+        .map(super::genre::genre_key)
         .filter(|text| !text.is_empty());
     let artists = ids_json(&filter.artist_ids);
     let mut statement = conn.prepare(&crate::management::sql::filtered_albums(

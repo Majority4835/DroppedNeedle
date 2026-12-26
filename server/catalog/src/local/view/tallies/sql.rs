@@ -128,7 +128,8 @@ pub(crate) fn view_genres(tally: ViewTally) -> String {
     }
     let (from, where_clause) = tally_tracks_from(tally);
     format!(
-        "SELECT g.folded_name AS folded_name, MIN(g.name) AS name, COUNT(*) AS track_count, \
+        "SELECT g.folded_name AS folded_name, MIN(g.name) AS name, MAX(g.name) AS last_name, \
+         COUNT(*) AS track_count, \
          COUNT(DISTINCT t.local_album_id) AS album_count \
          FROM {from} CROSS JOIN local_track_genres g ON g.local_track_id = t.id \
          WHERE {where_clause} GROUP BY g.folded_name ORDER BY track_count DESC, name ASC"

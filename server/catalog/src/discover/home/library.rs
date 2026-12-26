@@ -13,12 +13,12 @@ use std::path::{Path, PathBuf};
 use droppedneedle_auth::times::{ms_to_secs, to_iso};
 use droppedneedle_kernel::db::statement::ListLen;
 use droppedneedle_kernel::db::{Db, DbError};
+use droppedneedle_library::management::genre::genre_key;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
 use super::sql;
 use crate::artwork::local::library_folder;
-use crate::discover::page::library::fold;
 use crate::discover::read_all;
 use crate::local::models::LibraryPlace;
 use crate::local::store::rows;
@@ -347,7 +347,7 @@ impl HomeLibrary {
         genre: &str,
         limit: i64,
     ) -> Result<Vec<HomeArtist>, String> {
-        let folded = fold(genre);
+        let folded = genre_key(genre);
         if folded.is_empty() {
             return Ok(Vec::new());
         }
@@ -372,7 +372,7 @@ impl HomeLibrary {
         genre: &str,
         limit: i64,
     ) -> Result<Vec<HomeAlbum>, String> {
-        let folded = fold(genre);
+        let folded = genre_key(genre);
         if folded.is_empty() {
             return Ok(Vec::new());
         }
@@ -448,7 +448,7 @@ impl HomeLibrary {
     ) -> Result<Vec<GenreCandidates>, String> {
         let mut folded: Vec<String> = Vec::new();
         for genre in genres {
-            let name = fold(genre);
+            let name = genre_key(genre);
             if !name.is_empty() && !folded.contains(&name) && folded.len() < 20 {
                 folded.push(name);
             }

@@ -280,6 +280,93 @@ pub fn fold_compact(value: &str) -> Option<String> {
     (!compact.is_empty()).then_some(compact)
 }
 
+/// Names people use for one genre that the vocabulary leaves apart, spelled
+/// as [`spell_out`] does. Only [`genre_key`] reads these: they group genres
+/// on screen and never decide what is written to a file.
+const SAME_GENRE: [(&str, &str); 7] = [
+    ("altern rock", "alternative rock"),
+    ("elettronica", "electronic"),
+    ("r and b soul", "r&b"),
+    ("rap", "hip hop"),
+    ("rap music", "hip hop"),
+    ("rhythm and blues", "r&b"),
+    ("rock and roll music", "rock and roll"),
+];
+
+/// [`fold_loose`] with `&` and `+` read as "and".
+fn spell_out(value: &str) -> Option<String> {
+    fold_loose(&value.replace(['&', '+'], " and "))
+}
+
+/// The vocabulary's genre for a folded name, and whether only its spelling
+/// matched.
+fn canonical<'a>(
+    vocab: &'a Vocabulary,
+    folded: &str,
+    folds: &mut LazyFolds<'_>,
+) -> Option<(&'a str, bool)> {
+    if let Some(target) = vocab.aliases.get(folded) {
+        return Some((target, false));
+    }
+    if let Some((known, _)) = vocab.display.get_key_value(folded) {
+        return Some((known, false));
+    }
+    if let Some(loose) = folds.loose()
+        && let Some(target) = vocab.loose_display.get(loose)
+    {
+        return Some((target, true));
+    }
+    let compact = folds.compact()?;
+    vocab
+        .compact_display
+        .get(compact)
+        .map(|target| (target.as_str(), true))
+}
+
+fn known_key(name: &str) -> Option<&'static str> {
+    let vocab = vocabulary();
+    let spelled = spell_out(name)?;
+    SAME_GENRE
+        .iter()
+        .find(|(from, _)| *from == spelled)
+        .map(|(_, to)| *to)
+        .or_else(|| {
+            canonical(vocab, &fold(name), &mut LazyFolds::new(name)).map(|(known, _)| known)
+        })
+        .or_else(|| {
+            canonical(vocab, &spelled, &mut LazyFolds::new(&spelled)).map(|(known, _)| known)
+        })
+}
+
+/// What makes two genre tags the same genre: "Hip Hop", "Hip-Hop" and
+/// "Hip-Hop/Rap" share one key. The scan stores it as
+/// `local_track_genres.folded_name` and every lookup by genre folds the name
+/// it was asked for with it. The tag's own spelling is kept beside it, and
+/// no file is changed. A key is its own key. Empty for a blank name.
+pub fn genre_key(name: &str) -> String {
+    if let Some(known) = known_key(name) {
+        return known.to_owned();
+    }
+    let folded = fold(name);
+    // A tag that lists names of one genre ("Rap, Hip-Hop") is that genre.
+    let mut listed = folded
+        .split(['/', ',', '&', '+'])
+        .filter(|part| !part.trim().is_empty())
+        .map(known_key);
+    if let Some(Some(first)) = listed.next()
+        && listed.all(|key| key == Some(first))
+    {
+        return first.to_owned();
+    }
+    spell_out(name).unwrap_or(folded)
+}
+
+/// The name to show for a [`genre_key`] whose tags spell it several ways;
+/// `None` for a genre the vocabulary does not hold.
+pub fn genre_key_name(key: &str) -> Option<String> {
+    vocabulary().display.get(key).map(|name| title_case(name))
+}
+
 /// Collapse whitespace and normalize to NFC while preserving original casing.
 fn clean_display(value: &str) -> String {
     value
@@ -751,23 +838,15 @@ fn resolve_candidate(
     } else {
         // Not matched by a user alias: check vocabulary canonicalization.
         let mut current = folded_in.clone();
-        if rules.canonicalize {
-            if let Some(canonical) = vocab.aliases.get(&current) {
-                current = canonical.clone();
-                source = GenreMatchSource::Canonical;
-            } else if vocab.display.contains_key(&current) {
-                source = GenreMatchSource::Canonical;
-            } else if let Some(loose) = input_folds.loose()
-                && let Some(canonical) = vocab.loose_display.get(loose)
-            {
-                current = canonical.clone();
-                source = GenreMatchSource::LooseMatch;
-            } else if let Some(compact) = input_folds.compact()
-                && let Some(canonical) = vocab.compact_display.get(compact)
-            {
-                current = canonical.clone();
-                source = GenreMatchSource::LooseMatch;
-            }
+        if rules.canonicalize
+            && let Some((known, by_spelling)) = canonical(vocab, &current, &mut input_folds)
+        {
+            current = known.to_owned();
+            source = if by_spelling {
+                GenreMatchSource::LooseMatch
+            } else {
+                GenreMatchSource::Canonical
+            };
         }
 
         // Opt-in MusicBrainz parent hierarchy rollup.
@@ -1541,6 +1620,64 @@ mod tests {
     /// spelling, count, denylist/allowlist, and unreachable remote sources
     /// never rewrite, truncate, or defer it. Blank-only values count as
     /// missing and are filled from providers.
+    #[test]
+    fn genre_keys_join_spellings_and_keep_genres_apart() {
+        for (key, names) in [
+            (
+                "hip hop",
+                &[
+                    "Hip Hop",
+                    "Hip-Hop",
+                    "HipHop",
+                    "Hip-Hop/Rap",
+                    "Hip Hop/Rap",
+                    "Rap, Hip-Hop",
+                    "Rap & Hip-Hop",
+                    "Rap",
+                ][..],
+            ),
+            (
+                "r&b",
+                &["R&B", "RnB", "R'n'B", "R&B/Soul", "Rhythm & Blues"][..],
+            ),
+            (
+                "drum and bass",
+                &["Drum & Bass", "Drum 'n' Bass", "DnB"][..],
+            ),
+            ("rock and roll", &["Rock'n'Roll", "Rock & Roll"][..]),
+            ("pop rock", &["Pop Rock", "Pop-Rock", "Pop/Rock"][..]),
+            ("alternative rock", &["Alternative", "Altern Rock"][..]),
+            ("vocal jazz", &["Vocal / Jazz", "Vocal jazz"][..]),
+            (
+                "made and up thing",
+                &["Made & Up-Thing", "made and up thing"][..],
+            ),
+            ("", &["", "  "][..]),
+        ] {
+            for name in names {
+                assert_eq!(genre_key(name), key, "{name:?}");
+            }
+        }
+        for (one, other) in [
+            ("Pop Rap", "Hip Hop"),
+            ("Pop, Rock", "Pop Rock"),
+            ("Soul", "R&B"),
+            ("Punk", "Punk Rock"),
+            ("Trip Hop", "Hip Hop"),
+            ("Jazz, Pop, Vocal", "Vocal Jazz"),
+        ] {
+            assert_ne!(genre_key(one), genre_key(other), "{one:?} / {other:?}");
+        }
+        // Stored keys are folded again at every start.
+        let vocab = vocabulary();
+        for name in vocab.display.keys().chain(vocab.aliases.keys()) {
+            let key = genre_key(name);
+            assert_eq!(genre_key(&key), key, "{name:?}");
+        }
+        assert_eq!(genre_key_name("hip hop").as_deref(), Some("Hip Hop"));
+        assert_eq!(genre_key_name("made up"), None);
+    }
+
     #[test]
     fn fill_missing_keeps_existing_genres_untouched() {
         let base = GenreManagementSettings {

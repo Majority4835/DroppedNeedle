@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use sha2::{Digest, Sha256};
 
+use droppedneedle_library::management::genre::genre_key;
 use droppedneedle_providers::musicbrainz::is_valid_mbid;
 
 use super::models::{
@@ -25,7 +26,7 @@ pub fn ticks(seconds: Option<f64>) -> Option<i64> {
 pub fn genre_slug(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut dash = false;
-    for c in name.to_lowercase().chars() {
+    for c in genre_key(name).chars() {
         if c.is_ascii_alphanumeric() {
             out.push(c);
             dash = false;

@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use droppedneedle_library::management::genre::genre_key_name;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
@@ -410,9 +411,15 @@ impl LocalCatalog {
             .read("library.genres", move |conn| {
                 let seen = Seen::read_totals_in(conn, &view, &memo)?;
                 seen.tallies_on_conn(conn, &memo, "library.genres", sql::view_genres, |row| {
+                    let key: String = row.get("folded_name")?;
+                    let name: String = row.get("name")?;
+                    // Tags that spell it several ways go by its proper name.
+                    let proper = (name != row.get::<_, String>("last_name")?)
+                        .then(|| genre_key_name(&key))
+                        .flatten();
                     Ok(Tally {
-                        key: row.get("folded_name")?,
-                        name: row.get("name")?,
+                        name: proper.unwrap_or(name),
+                        key,
                         first: unsigned(row.get("track_count")?),
                         second: unsigned(row.get("album_count")?),
                     })

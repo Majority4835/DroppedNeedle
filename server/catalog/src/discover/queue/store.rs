@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use crate::discover::{read_all, sql};
 use droppedneedle_kernel::db::statement::ListLen;
 use droppedneedle_kernel::db::{Db, DbError, writer::Lane};
+use droppedneedle_library::management::genre::genre_key;
 
 /// Most ids one resolution read binds.
 const MAX_BIND: usize = 500;
@@ -70,7 +71,7 @@ impl QueueDb {
                 move |tx| {
                     for (artist, genre) in &learned {
                         let genre = genre.trim();
-                        let folded = genre.to_lowercase();
+                        let folded = genre_key(genre);
                         if artist.is_empty() || folded.is_empty() {
                             continue;
                         }

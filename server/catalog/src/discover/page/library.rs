@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use droppedneedle_kernel::db::statement::ListLen;
 use droppedneedle_kernel::db::{Db, DbError};
+use droppedneedle_library::management::genre::genre_key;
 
 use super::sql as page_sql;
 use crate::discover::{read_all, sql};
@@ -32,15 +33,10 @@ pub struct LibraryReads {
     memo: CatalogMemo,
 }
 
-/// Lowercase and trim a genre the way the scan folds tag names.
-pub fn fold(genre: &str) -> String {
-    genre.trim().to_lowercase()
-}
-
 fn dedup_folded(genres: &[String]) -> Vec<String> {
     let mut seen = Vec::new();
     for genre in genres {
-        let folded = fold(genre);
+        let folded = genre_key(genre);
         if !folded.is_empty() && !seen.contains(&folded) {
             seen.push(folded);
         }
@@ -187,7 +183,8 @@ impl LibraryReads {
                 for row in rows {
                     let name = row.name.trim();
                     let genres = found.entry(row.mbid).or_default();
-                    if !name.is_empty() && !genres.iter().any(|known| fold(known) == row.folded) {
+                    let key = genre_key(name);
+                    if !name.is_empty() && !genres.iter().any(|known| genre_key(known) == key) {
                         genres.push(name.to_owned());
                     }
                 }

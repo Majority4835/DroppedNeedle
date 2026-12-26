@@ -24,8 +24,8 @@ use crate::artwork::cache::sha256_hex;
 use crate::artwork::local::{LocalArt, local_art_stamp, read_local_art};
 use crate::discover::home::library::{ArtCandidate, GenreCandidates, HomeLibrary};
 use crate::discover::models::{ArtworkKind, GenreArtwork, GenreArtworkAlbum};
-use crate::discover::page::library::fold;
 use crate::local::view::LibraryView;
+use droppedneedle_library::management::genre::genre_key;
 
 /// The selection rules' version, part of every artwork version.
 pub const ALGORITHM_VERSION: &str = "v2";
@@ -69,7 +69,7 @@ impl GenreArt {
     ) -> HashMap<String, GenreArtwork> {
         let mut names: Vec<(String, String)> = Vec::new();
         for genre in genres {
-            let folded = fold(genre);
+            let folded = genre_key(genre);
             if folded.is_empty() || names.iter().any(|(_, seen)| *seen == folded) {
                 continue;
             }

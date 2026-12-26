@@ -5,6 +5,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use droppedneedle_kernel::db::fold_text;
 use droppedneedle_kernel::runtime_config::sections::{
     GenreManagementSettings, GenreMode, LibraryManagementProfile,
 };
@@ -160,16 +161,17 @@ impl Management {
 
         let mut groups: HashMap<String, FoldedGroup> = HashMap::new();
         for row in rows {
-            if row.folded_name.trim().is_empty() {
+            // By spelling, not by genre key: a rule maps one tag, so each tag
+            // needs a row of its own to be mapped from.
+            let folded_name = fold_text(&row.name);
+            if folded_name.is_empty() {
                 continue;
             }
-            let group = groups
-                .entry(row.folded_name)
-                .or_insert_with(|| FoldedGroup {
-                    spellings: HashMap::new(),
-                    album_ids: HashSet::new(),
-                    track_count: 0,
-                });
+            let group = groups.entry(folded_name).or_insert_with(|| FoldedGroup {
+                spellings: HashMap::new(),
+                album_ids: HashSet::new(),
+                track_count: 0,
+            });
             *group.spellings.entry(row.name).or_insert(0) += row.track_count;
             group.album_ids.insert(row.local_album_id);
             group.track_count += row.track_count;
@@ -293,11 +295,12 @@ impl Management {
         let rows = self.read_live_genre_rows(root_id)?;
         let mut by_folded: HashMap<String, HashMap<String, i64>> = HashMap::new();
         for row in rows {
-            if row.folded_name.trim().is_empty() {
+            let folded_name = fold_text(&row.name);
+            if folded_name.is_empty() {
                 continue;
             }
             *by_folded
-                .entry(row.folded_name)
+                .entry(folded_name)
                 .or_default()
                 .entry(row.name)
                 .or_insert(0) += row.track_count;

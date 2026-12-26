@@ -6,6 +6,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
 use droppedneedle_kernel::db::fold::fold_text;
+use droppedneedle_library::management::genre::genre_key;
 use droppedneedle_library::scan::models::Availability;
 use droppedneedle_library::scan::naming::{UNKNOWN_ARTIST, VARIOUS_ARTISTS, artist_name_key};
 use droppedneedle_providers::musicbrainz::is_valid_mbid;
@@ -57,15 +58,6 @@ pub fn artist_key(id: Option<&str>, placeholder: bool, name: &str) -> Option<Art
             (!key.is_empty() && !named_nobody).then_some(ArtistKey::Name(key))
         }
     }
-}
-
-/// Normalized key for merging genre spellings across case, accents and
-/// punctuation/separators (e.g. "hip hop" and "Hip-Hop" fold together).
-/// Falls back to [`fold_text`] when a tag has no alphanumeric characters.
-pub fn genre_key(name: &str) -> String {
-    let folded = fold_text(name);
-    let alnum: String = folded.chars().filter(|c| c.is_alphanumeric()).collect();
-    if alnum.is_empty() { folded } else { alnum }
 }
 
 /// Merge genre rows that share a [`genre_key`], accumulating plays per exact

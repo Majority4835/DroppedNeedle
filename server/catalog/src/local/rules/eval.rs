@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::marker::PhantomData;
 
 use droppedneedle_kernel::db::statement::ListLen;
+use droppedneedle_library::management::genre::genre_key;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 
@@ -1044,10 +1045,7 @@ impl Counted {
                 group: rules.group,
                 now_ms: rules.now_ms,
                 short,
-                genre: filter
-                    .genre
-                    .as_deref()
-                    .map(|name| droppedneedle_kernel::db::fold_text(name.trim())),
+                genre: filter.genre.as_deref().map(genre_key),
                 effective_favorites,
                 toolbar: track_toolbar(filter, effective_favorites),
                 filter_values,

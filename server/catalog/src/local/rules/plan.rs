@@ -8,7 +8,7 @@
 
 use std::collections::HashMap;
 
-use droppedneedle_kernel::db::fold_text;
+use droppedneedle_library::management::genre::genre_key;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 use serde::Serialize;
@@ -416,7 +416,7 @@ fn compile_rule(
                 .unwrap_or_else(|| artist_id.clone()),
         ),
         TrackRule::Genre { op, value } => {
-            CompiledRule::Genre(*op == MembershipOperator::Is, fold_text(value))
+            CompiledRule::Genre(*op == MembershipOperator::Is, genre_key(value))
         }
         TrackRule::Year {
             op,

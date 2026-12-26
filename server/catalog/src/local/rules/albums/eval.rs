@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use droppedneedle_kernel::db::fold_text;
+use droppedneedle_library::management::genre::genre_key;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 use serde::Serialize;
@@ -303,7 +303,7 @@ fn compile_album_rules(
                     .unwrap_or_else(|| artist_id.clone()),
             ),
             AlbumRule::Genre { op, value } => {
-                CompiledAlbumRule::Genre(*op == MembershipOperator::Is, fold_text(value))
+                CompiledAlbumRule::Genre(*op == MembershipOperator::Is, genre_key(value))
             }
             AlbumRule::Year {
                 op,
@@ -639,7 +639,7 @@ pub(super) fn choose_genre_exists(
     if !matches!(lean_lead, ViewPageLead::Members | ViewPageLead::Removed) {
         return Ok((lean_lead, false));
     }
-    let folded = fold_text(genre.trim());
+    let folded = genre_key(genre);
     let tracks = genre_track_count(conn, memo, &folded)?;
     let about = seen.about_tracks();
     if about <= 5_000 && (tracks > SEED_CAP || tracks > about) {

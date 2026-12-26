@@ -1,6 +1,7 @@
 //! Inline refresh of track and album rows after a publish wrote tags.
 
 use super::*;
+use crate::management::genre::genre_key;
 
 /// Comparable projection of one credit row (`position`, `local_artist_id`,
 /// `role`, `credited_name`, `join_phrase`, `artist_mbid`) for diffing child
@@ -196,7 +197,7 @@ pub(crate) fn refresh_published_track(
 
     // Guarded genre scalar update: executes 0 row writes (and 0 triggers) when
     // genre and genre_folded did not change.
-    let genre_folded = tag.genre.as_deref().map(fold_text);
+    let genre_folded = tag.genre.as_deref().map(genre_key);
     tx.prepare_cached(crate::scan::sql::REFRESH_PUBLISHED_TRACK_GENRE.text())?
         .execute(params![track_id, tag.genre, genre_folded])?;
 
@@ -361,7 +362,7 @@ pub(crate) fn refresh_published_track(
         .enumerate()
     {
         let trimmed = genre.trim();
-        let folded = fold_text(genre);
+        let folded = genre_key(genre);
         if occupied_folded.insert(folded.clone()) {
             desired_local_genres.push((position as i64, trimmed.to_owned(), folded));
         }
@@ -379,7 +380,7 @@ pub(crate) fn refresh_published_track(
                 track_id,
                 position as i64,
                 genre.trim(),
-                fold_text(genre),
+                genre_key(genre),
                 tag_rev,
                 GenreSource::Local,
             ])?;

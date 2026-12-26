@@ -16,6 +16,7 @@ use super::sqlite::like_pattern;
 use droppedneedle_kernel::db::fold_text;
 use droppedneedle_kernel::db::statement::{ListLen, Statement};
 use droppedneedle_kernel::events::PlayQueueTrack;
+use droppedneedle_library::management::genre::genre_key;
 use droppedneedle_providers::musicbrainz::is_valid_mbid;
 use rusqlite::Row;
 use rusqlite::types::Value;
@@ -864,7 +865,7 @@ fn track_filters(query: &TrackQuery, played: Option<&str>) -> Result<TrackFilter
     if scoped {
         let artists = id_list(&query.artist_ids)?;
         values.extend([artists.clone(), artists]);
-        let genre = maybe_text(query.genre.as_deref().map(|genre| fold_text(genre.trim())));
+        let genre = maybe_text(query.genre.as_deref().map(|genre| genre_key(genre)));
         values.extend([genre.clone(), genre]);
         let name = maybe_text(
             query
@@ -937,7 +938,7 @@ fn album_filters(
         let appears = id_list(&query.appears_on)?;
         values.extend([appears.clone(), appears.clone(), appears]);
     }
-    let genre = query.genre.as_deref().map(|genre| fold_text(genre.trim()));
+    let genre = query.genre.as_deref().map(|genre| genre_key(genre));
     if let Some(genre) = &genre {
         values.push(text(genre));
     }
