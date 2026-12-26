@@ -1,16 +1,15 @@
 <!--
 	The desktop sidebar: the destinations from `navItems`, the connected
-	services, and the footer entries (settings, collapse, log out).
+	services, and the footer entries (settings, collapse).
 	Closed it is a tight icon rail with tooltips; the current destination
 	sits on the action fill.
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { LogOut, PanelLeft, ShieldCheck } from 'lucide-svelte';
+	import { PanelLeft, ShieldCheck } from 'lucide-svelte';
 	import { part } from '$lib/ui/parts';
 	import SidebarServices from '$lib/shell/SidebarServices.svelte';
 	import { sidebarStore } from '$lib/stores/sidebar.svelte';
-	import { logout } from '$lib/utils/logout';
 	import NavIcon from './NavIcon.svelte';
 	import NavItemBadge from './NavItemBadge.svelte';
 	import {
@@ -145,7 +144,7 @@
 		</ul>
 		<ul
 			class="menu dn-rail__footer w-full flex-nowrap gap-0.5 border-t border-base-300 px-2 py-2"
-			style:--dn-rail-rows={footerItems.length + 2}
+			style:--dn-rail-rows={footerItems.length + 1}
 		>
 			{#each footerItems as item (item.id)}
 				{@const active = isActive(item)}
@@ -179,18 +178,6 @@
 				>
 					<PanelLeft class="h-5 w-5 shrink-0 is-drawer-open:rotate-y-180" aria-hidden="true" />
 					<span class="is-drawer-close:hidden">{collapseLabel}</span>
-				</button>
-			</li>
-			<li>
-				<button
-					type="button"
-					onclick={() => void logout()}
-					class="is-drawer-close:tooltip is-drawer-close:tooltip-right"
-					aria-label="Log out"
-					data-tip="Log out"
-				>
-					<LogOut class="h-5 w-5 shrink-0" aria-hidden="true" />
-					<span class="is-drawer-close:hidden">Log out</span>
 				</button>
 			</li>
 		</ul>

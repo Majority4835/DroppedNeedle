@@ -1,4 +1,4 @@
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { createRawSnippet, tick } from 'svelte';
@@ -437,9 +437,12 @@ describe('+layout.svelte sidebar', () => {
 		const collapseButton = page.getByRole('button', { name: 'Collapse sidebar' });
 		await expect.element(collapseButton).toBeVisible();
 		await expect.element(collapseButton).toHaveAttribute('aria-expanded', 'true');
-		await expect.element(page.getByRole('button', { name: 'Log out' })).toBeVisible();
 		await expect.element(page.getByText('Collapse sidebar', { exact: true })).toBeVisible();
-		await expect.element(page.getByText('Log out', { exact: true })).toBeVisible();
+		// Log out is in the top bar's profile menu, not here.
+		await expect.element(page.getByText('Log out', { exact: true })).not.toBeInTheDocument();
+		await page.getByRole('button', { name: 'Profile menu' }).click();
+		await expect.element(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+		await userEvent.keyboard('{Escape}');
 		// Rotation stays on the icon only so the visible label text is never mirrored.
 		expect(
 			getComputedStyle(page.getByText('Collapse sidebar', { exact: true }).element()).transform
@@ -455,7 +458,6 @@ describe('+layout.svelte sidebar', () => {
 		const expandButton = page.getByRole('button', { name: 'Expand sidebar' });
 		await expect.element(expandButton).toHaveAttribute('aria-expanded', 'false');
 		await expect.element(page.getByText('Expand sidebar', { exact: true })).not.toBeVisible();
-		await expect.element(page.getByText('Log out', { exact: true })).not.toBeVisible();
 		// Collapsed rail allows tooltip-right overflow instead of clipping footer tooltips.
 		const rail = document.querySelector<HTMLElement>('.dn-rail');
 		expect(rail).not.toBeNull();

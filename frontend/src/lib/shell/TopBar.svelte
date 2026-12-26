@@ -1,6 +1,6 @@
 <!--
 	The bar along the top: logo, search, the Jam while there is one, service
-	health, the theme toggle and the profile link. On phones the search field gives way to an icon that opens the
+	health, the theme toggle and the profile menu. On phones the search field gives way to an icon that opens the
 	search dialog, so the logo keeps its full width, except on the search
 	pages, where the field stays with the query in it.
 -->
@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { albumHref, artistHref } from '$lib/utils/entityRoutes';
-	import { Moon, MoonStar, Search, Sun, UserRound } from 'lucide-svelte';
+	import { Moon, MoonStar, Search, Sun } from 'lucide-svelte';
 	import Button from '$lib/ui/Button.svelte';
 	import IconButton from '$lib/ui/IconButton.svelte';
 	import Logo from '$lib/ui/Logo.svelte';
@@ -16,9 +16,8 @@
 	import SearchSuggestions from '$lib/features/search/components/SearchSuggestions.svelte';
 	import JamButton from '$lib/features/jam/components/JamButton.svelte';
 	import { currentInvites, currentJam } from '$lib/features/jam/queries/jam.svelte';
+	import ProfileMenu from '$lib/shell/ProfileMenu.svelte';
 	import ServiceHealthIndicator from '$lib/shell/ServiceHealthIndicator.svelte';
-	import { getApiUrl } from '$lib/api/api-utils';
-	import { authStore } from '$lib/stores/authStore.svelte';
 	import { createThemeSaver } from '$lib/features/profile/state/appearance.svelte';
 	import { themeStore } from '$lib/stores/theme.svelte';
 	import { withBasePath, withoutBasePath } from '$lib/utils/basePath';
@@ -128,12 +127,7 @@
 		{#if hasJam}<JamButton />{/if}
 		<ServiceHealthIndicator compact={hasJam} />
 		<IconButton label={themeLabel} glyph={themeGlyph} onclick={toggleTheme} />
-		<IconButton
-			href={withBasePath('/profile')}
-			label="Profile"
-			icon={UserRound}
-			image={authStore.user?.avatar_url ? getApiUrl(authStore.user.avatar_url) : null}
-		/>
+		<ProfileMenu />
 	</div>
 </div>
 
