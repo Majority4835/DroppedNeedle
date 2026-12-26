@@ -9,7 +9,6 @@
 	import { LogOut, PanelLeft, ShieldCheck } from 'lucide-svelte';
 	import { part } from '$lib/ui/parts';
 	import SidebarServices from '$lib/shell/SidebarServices.svelte';
-	import { playerStore } from '$lib/features/player/state/player.svelte';
 	import { sidebarStore } from '$lib/stores/sidebar.svelte';
 	import { logout } from '$lib/utils/logout';
 	import NavIcon from './NavIcon.svelte';
@@ -100,7 +99,7 @@
 		data-part={part('sidebar')}
 	>
 		<ul
-			class="menu w-full min-h-0 grow flex-nowrap gap-0.5 overflow-x-hidden overflow-y-auto px-2 py-2"
+			class="menu dn-rail__main w-full min-h-0 flex-nowrap gap-0.5 overflow-x-hidden overflow-y-auto px-2 py-2"
 		>
 			{#each searchItems as item (item.id)}
 				{@render entry(item)}
@@ -145,8 +144,8 @@
 			{/if}
 		</ul>
 		<ul
-			class="menu dn-rail__footer w-full shrink-0 flex-nowrap gap-0.5 border-t border-base-300 px-2 py-2"
-			class:dn-rail__footer--player={playerStore.isPlayerVisible}
+			class="menu dn-rail__footer w-full flex-nowrap gap-0.5 border-t border-base-300 px-2 py-2"
+			style:--dn-rail-rows={footerItems.length + 2}
 		>
 			{#each footerItems as item (item.id)}
 				{@const active = isActive(item)}
@@ -199,10 +198,30 @@
 </div>
 
 <style>
-	/* rail items: one 40px target each, the icon centred while closed */
+	/* Rail items: one 40px target each, the icon centred while closed. On a
+	   short window both lists give up height at the same rate, down to 28px an
+	   item, before the main one scrolls. */
+	.dn-rail {
+		--dn-rail-item-min: 1.75rem;
+	}
+	.dn-rail__main {
+		flex: 1 1 auto;
+		scrollbar-width: thin;
+	}
+	.dn-rail__footer {
+		flex: 0 1 auto;
+		min-height: calc(var(--dn-rail-rows) * (var(--dn-rail-item-min) + 0.125rem) + 1rem);
+	}
+	.dn-rail :global(.menu > li) {
+		flex: 0 1 2.5rem;
+		flex-wrap: nowrap;
+		min-height: var(--dn-rail-item-min);
+	}
 	.dn-rail :global(.menu li > :is(a, button)) {
-		min-height: 2.5rem;
-		padding: 0.625rem;
+		flex: 1 1 auto;
+		align-content: center;
+		min-height: 0;
+		padding: 0 0.625rem;
 		border-radius: 0.5rem;
 		color: var(--color-base-content);
 		font-weight: 600;
@@ -221,11 +240,9 @@
 		box-shadow: inset 0 0 0 1px var(--dn-action-edge);
 	}
 	.dn-rail :global(.dn-rail__rule) {
+		flex: none;
 		height: 1px;
 		margin: 0.375rem 0.5rem;
 		background-color: var(--color-base-300);
-	}
-	.dn-rail__footer--player {
-		padding-bottom: var(--ms-player-clearance);
 	}
 </style>

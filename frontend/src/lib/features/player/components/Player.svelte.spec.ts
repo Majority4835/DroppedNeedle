@@ -633,3 +633,65 @@ describe('the player bar opens the Listening Room', () => {
 		await expect.poll(() => toRoom().length).toBe(0);
 	});
 });
+
+describe('the player bar beside the sidebar', () => {
+	// Stands in for the shell's own toggle, which sets the sidebar's width.
+	let toggle: HTMLInputElement;
+
+	beforeEach(async () => {
+		toggle = document.createElement('input');
+		toggle.type = 'checkbox';
+		toggle.id = 'main-drawer';
+		toggle.style.display = 'none';
+		document.body.append(toggle);
+		fakeApi({
+			'GET /api/v3/library/tracks/{id}/loudness': {},
+			'GET /api/v3/library/tracks/{id}/lyrics': { is_synced: false, lines: [], text: '' },
+			'GET /api/v3/me/section-prefs': { pages: {} }
+		});
+		await playSeekableTrack();
+	});
+
+	afterEach(() => {
+		toggle.remove();
+		playerStore.stop();
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+
+	it.each([
+		[768, false],
+		[768, true],
+		[1024, false],
+		[1024, true],
+		[1280, false],
+		[1280, true],
+		[1440, true],
+		[1536, true],
+		[1920, true]
+	])('keeps clear of it with no control over another at %ipx, open: %s', async (width, open) => {
+		await page.viewport(width, 800);
+		toggle.checked = open;
+		await renderWithQuery(Player, {});
+		await seekBar();
+		const bar = document.querySelector('.dn-player')!.getBoundingClientRect();
+		expect(bar.left).toBeGreaterThanOrEqual(open ? 240 : 56);
+		expect(bar.right).toBeLessThanOrEqual(width);
+		const controls = [...document.querySelectorAll('.dn-player__grid button, .dn-player__source')]
+			.map((el) => ({ name: el.ariaLabel ?? el.className, box: el.getBoundingClientRect() }))
+			.filter(({ box }) => box.width > 0 && box.height > 0);
+		expect(controls.length).toBeGreaterThan(4);
+		const overlaps = controls.flatMap((a, i) =>
+			controls
+				.slice(i + 1)
+				.filter(
+					(b) =>
+						Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 1 &&
+						Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 1
+				)
+				.map((b) => `${a.name} / ${b.name}`)
+		);
+		expect(overlaps).toEqual([]);
+		expect(Math.max(...controls.map(({ box }) => box.right))).toBeLessThanOrEqual(bar.right);
+	});
+});

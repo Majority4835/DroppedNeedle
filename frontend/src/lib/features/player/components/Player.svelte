@@ -804,6 +804,7 @@
 		z-index: 56;
 		left: 0.5rem;
 		right: 0.5rem;
+		container: dn-player / inline-size;
 		bottom: calc(var(--ms-bottom-nav-offset) + 0.375rem);
 		height: calc(var(--ms-player-height) - 0.75rem);
 		border: 1px solid var(--dn-line);
@@ -1078,18 +1079,21 @@
 
 	@media (width >= 48rem) {
 		.dn-player {
-			left: 0.75rem;
+			/* beside the sidebar, never over it */
+			left: calc(var(--ms-sidebar-width) + 0.75rem);
 			right: 0.75rem;
 			bottom: 0.75rem;
 			height: calc(var(--ms-player-height) - 1.5rem);
 		}
 		.dn-player__grid {
+			/* the window's width while the sidebar is closed, so an open one counts as a narrower window */
+			--dn-bar-window: calc(100cqw + 5.125rem);
 			grid-template-columns: minmax(0, 1fr) auto auto;
 			gap: 0.5rem;
 			padding: 0 0.5rem;
 		}
 		.dn-player__transport {
-			width: clamp(12rem, 32vw, 30rem);
+			width: clamp(12rem, var(--dn-bar-window) * 0.32, 30rem);
 		}
 		.dn-player__tools {
 			display: flex;
@@ -1101,53 +1105,64 @@
 		}
 	}
 
-	/* Below 80rem the bar stacks the drawer buttons over volume and source (matching
+	/* These three go by the bar's own width, which an open sidebar takes from. The
+	   window widths named are the ones with the sidebar closed.
+	   Below 80rem the bar stacks the drawer buttons over volume and source (matching
 	   transport's two rows), leaving room for track info and 44px touch targets with
 	   no overlap. From 80rem up, one-row tools + stars + Track N of M fit side by side. */
-	@media (width >= 48rem) and (width < 80rem) {
-		.dn-player__now {
-			gap: 0.5rem;
+	@media (width >= 48rem) {
+		@container dn-player (width < 73.5rem) {
+			.dn-player__now {
+				gap: 0.5rem;
+			}
+			.dn-player__buttons {
+				gap: 0.125rem;
+			}
+			.dn-player__tools {
+				flex-direction: column;
+				align-items: flex-end;
+				justify-content: center;
+				gap: 0.125rem;
+			}
+			.dn-player__tool-buttons {
+				gap: 0.25rem;
+			}
+			.dn-player__tool-meta {
+				display: flex;
+				align-items: center;
+				gap: 0.375rem;
+			}
+			.dn-player__count {
+				top: 0;
+				right: -0.1875rem;
+			}
+			.dn-player__rule {
+				display: none;
+			}
+			.dn-player__source {
+				height: 1.75rem;
+				padding: 0 0.5rem;
+			}
+			.dn-player__source-name {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+				white-space: nowrap;
+			}
 		}
-		.dn-player__buttons {
-			gap: 0.125rem;
-		}
-		.dn-player__tools {
-			flex-direction: column;
-			align-items: flex-end;
-			justify-content: center;
-			gap: 0.125rem;
-		}
-		.dn-player__tool-buttons {
-			gap: 0.25rem;
-		}
-		.dn-player__tool-meta {
-			display: flex;
-			align-items: center;
-			gap: 0.375rem;
-		}
-		.dn-player__count {
-			top: 0;
-			right: -0.1875rem;
-		}
-		.dn-player__rule {
-			display: none;
-		}
-		.dn-player__source {
-			height: 1.75rem;
-			padding: 0 0.5rem;
-		}
-		.dn-player__source-name {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
+		/* no room for a cover and a title */
+		@container dn-player (width < 36rem) {
+			.dn-player__cover-link,
+			.dn-player__now > :global(.dn-player__cover) {
+				display: none;
+			}
 		}
 	}
 
 	/* From 64rem up, center the transport in the bar instead of pushing it right. */
-	@media (width >= 64rem) {
+	@container dn-player (width >= 58.75rem) {
 		.dn-player__grid {
 			grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		}
@@ -1155,9 +1170,9 @@
 
 	/* Full bar from 80rem up. Tighter gaps, transport and volume at 80rem ramp smoothly
 	   to their full sizes at 90rem so 80rem clears touch targets and 90rem+ stay put. */
-	@media (width >= 80rem) {
+	@container dn-player (width >= 73.5rem) {
 		.dn-player__grid {
-			gap: clamp(0.75rem, 5vw - 3.25rem, 1.25rem);
+			gap: clamp(0.75rem, var(--dn-bar-window) * 0.05 - 3.25rem, 1.25rem);
 			padding: 0 1rem 0 0.4375rem;
 		}
 		.dn-player__now :global(.dn-player__cover) {
@@ -1165,19 +1180,23 @@
 			height: 4.5rem;
 		}
 		.dn-player__transport {
-			width: clamp(19rem, min(26vw, 42vw - 14.375rem), 30rem);
+			width: clamp(
+				19rem,
+				min(var(--dn-bar-window) * 0.26, var(--dn-bar-window) * 0.42 - 14.375rem),
+				30rem
+			);
 		}
 		.dn-player__buttons {
-			gap: clamp(0.25rem, 3.75vw - 2.75rem, 0.625rem);
+			gap: clamp(0.25rem, var(--dn-bar-window) * 0.0375 - 2.75rem, 0.625rem);
 		}
 		.dn-player__tools {
-			gap: clamp(0.625rem, 6.25vw - 4.375rem, 1.25rem);
+			gap: clamp(0.625rem, var(--dn-bar-window) * 0.0625 - 4.375rem, 1.25rem);
 		}
 		.dn-player__volume-head {
 			display: flex;
 		}
 		.dn-player__volume-slider {
-			width: clamp(5.5rem, 15vw - 6.5rem, 7rem);
+			width: clamp(5.5rem, var(--dn-bar-window) * 0.15 - 6.5rem, 7rem);
 		}
 	}
 </style>

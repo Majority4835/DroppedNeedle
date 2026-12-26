@@ -346,6 +346,21 @@ describe('+layout.svelte sidebar', () => {
 			.not.toBeInTheDocument();
 	});
 
+	it('closes up the sidebar items on a short window instead of scrolling them', async () => {
+		const items = () =>
+			[...document.querySelectorAll('.dn-rail li')].map((li) => li.getBoundingClientRect().height);
+		await page.viewport(1280, 1000);
+		authStore.setUser(testUser('admin'));
+		await renderLayout();
+		await expect.element(page.getByRole('link', { name: 'Admin', exact: true })).toBeVisible();
+		for (const height of items()) expect(height).toBeCloseTo(40, 0);
+		await page.viewport(1280, 460);
+		await expect.poll(() => Math.max(...items())).toBeLessThan(39);
+		expect(Math.min(...items())).toBeGreaterThanOrEqual(28);
+		const list = document.querySelector('.dn-rail__main')!;
+		expect(list.scrollHeight).toBeLessThanOrEqual(list.clientHeight);
+	});
+
 	it('reflects the account sidebar state and saves toggles on #main-drawer', async () => {
 		await page.viewport(1280, 800);
 		type MyAppearance = components['schemas']['MyAppearance'];

@@ -161,6 +161,8 @@
 	--ms-bottom-nav-height: 4.75rem;
 	--ms-bottom-nav-offset: calc(var(--ms-bottom-nav-height) + var(--ms-safe-bottom));
 	--ms-player-height: 6.25rem;
+	/* what the desktop sidebar takes off the page's left edge */
+	--ms-sidebar-width: 0px;
 	--ms-player-tabs-height: 1.5rem;
 	--ms-player-clearance: calc(var(--ms-player-height) + var(--ms-player-tabs-height));
 	--ms-page-bottom-gap: 1rem;
@@ -252,6 +254,10 @@ textarea {
 		--ms-bottom-nav-height: 0rem;
 		--ms-bottom-nav-offset: 0px;
 		--ms-player-height: 7rem;
+		--ms-sidebar-width: 3.5rem;
+	}
+	:root:has(#main-drawer:checked) {
+		--ms-sidebar-width: 15rem;
 	}
 
 	.droppedneedle-toast {
