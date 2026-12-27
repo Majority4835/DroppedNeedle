@@ -8327,6 +8327,11 @@ async fn genre_catalog_exact_album_counts_and_local_album_normalization() {
     let (_scratch, library, music) = bare_library("lib-genre-catalog-local").await;
     let t1 = plant(&music, "BandA/Album1/01 - One.flac", "management_full.flac");
     let t2 = plant(&music, "BandA/Album1/02 - Two.flac", "management_full.flac");
+    let t3 = plant(
+        &music,
+        "BandA/Album1/03 - Three.flac",
+        "management_full.flac",
+    );
     save_tags(
         &t1,
         &[
@@ -8345,10 +8350,7 @@ async fn genre_catalog_exact_album_counts_and_local_album_normalization() {
         &[
             TagEdit::new(TagField::Title, vec!["Two".to_owned()]),
             TagEdit::new(TagField::TrackNumber, vec!["2".to_owned()]),
-            TagEdit::new(
-                TagField::Genre,
-                vec!["pop rock".to_owned(), "Pop-Rock".to_owned()],
-            ),
+            TagEdit::new(TagField::Genre, vec!["pop rock".to_owned()]),
             TagEdit::new(TagField::MusicBrainzReleaseId, Vec::new()),
             TagEdit::new(TagField::MusicBrainzReleaseGroupId, Vec::new()),
             TagEdit::new(TagField::MusicBrainzReleaseTrackId, Vec::new()),
@@ -8356,6 +8358,20 @@ async fn genre_catalog_exact_album_counts_and_local_album_normalization() {
         ],
     )
     .expect("tag t2");
+    // On a track of its own: a track keeps one name of a genre.
+    save_tags(
+        &t3,
+        &[
+            TagEdit::new(TagField::Title, vec!["Three".to_owned()]),
+            TagEdit::new(TagField::TrackNumber, vec!["3".to_owned()]),
+            TagEdit::new(TagField::Genre, vec!["Pop-Rock".to_owned()]),
+            TagEdit::new(TagField::MusicBrainzReleaseId, Vec::new()),
+            TagEdit::new(TagField::MusicBrainzReleaseGroupId, Vec::new()),
+            TagEdit::new(TagField::MusicBrainzReleaseTrackId, Vec::new()),
+            TagEdit::new(TagField::MusicBrainzRecordingId, Vec::new()),
+        ],
+    )
+    .expect("tag t3");
     add_music_root(&library, &music).await;
 
     let track1 = library
@@ -8480,7 +8496,7 @@ async fn genre_catalog_exact_album_counts_and_local_album_normalization() {
     let page = management
         .items(&preview.job_id, -1, 100, &ItemFilter::default())
         .expect("items page");
-    assert_eq!(page.items.len(), 2);
+    assert_eq!(page.items.len(), 3);
     for item in &page.items {
         assert!(item.eligibility.writes(), "{:?}", item.facts.reason);
     }
@@ -8509,6 +8525,11 @@ async fn genre_catalog_exact_album_counts_and_local_album_normalization() {
     let tags_t2 = read_fields(track_file(&t2)).expect("t2 tags after");
     assert_eq!(
         tags_t2.get(&TagField::Genre).cloned().unwrap_or_default(),
+        vec!["Rock".to_owned(), "Pop Rock".to_owned()]
+    );
+    let tags_t3 = read_fields(track_file(&t3)).expect("t3 tags after");
+    assert_eq!(
+        tags_t3.get(&TagField::Genre).cloned().unwrap_or_default(),
         vec!["Rock".to_owned(), "Pop Rock".to_owned()]
     );
 }

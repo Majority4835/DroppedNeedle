@@ -86,7 +86,7 @@ export async function setUpAdmin(page: Page): Promise<void> {
 	await page.getByLabel('Password', { exact: true }).fill(admin.password);
 	await page.getByLabel('Confirm Password').fill(admin.password);
 	await page.getByRole('button', { name: 'Create Admin Account' }).click();
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Profile menu' })).toBeVisible();
 }
 
 /** Saves what is unsaved on the open Settings page, and waits for its one bar to go. */

@@ -2,7 +2,7 @@ import { test, expect, admin } from './fixtures';
 
 // A fresh server sends the first visitor to set-up. The admin created there
 // is signed in straight away, and can sign out and back in with the same
-// username and password, finding the sidebar there again.
+// username and password, finding the app there again.
 test('a fresh server is set up and its admin signs in again', async ({ page }) => {
 	await page.goto('/');
 	await expect(page).toHaveURL(/\/setup$/);
@@ -13,14 +13,15 @@ test('a fresh server is set up and its admin signs in again', async ({ page }) =
 	await page.getByLabel('Confirm Password').fill(admin.password);
 	await page.getByRole('button', { name: 'Create Admin Account' }).click();
 
-	const logOut = page.getByRole('button', { name: 'Log out' });
+	const profileMenu = page.getByRole('button', { name: 'Profile menu' });
 	await expect(page).toHaveURL(/\/settings\/setup$/);
-	await expect(logOut).toBeVisible();
+	await expect(profileMenu).toBeVisible();
 
 	// Load the app fresh, so its stylesheet comes first and the sign-in page's
 	// loads after it, as for anyone who opens the app and then signs out.
 	await page.reload();
-	await logOut.click();
+	await profileMenu.click();
+	await page.getByRole('button', { name: 'Log out' }).click();
 	await expect(page).toHaveURL(/\/login\?local$/);
 
 	await page.getByLabel('Username').fill(admin.username);
@@ -28,7 +29,7 @@ test('a fresh server is set up and its admin signs in again', async ({ page }) =
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expect(profileMenu).toBeVisible();
 });
 
 // A network change while the first page loads aborts the download of the
