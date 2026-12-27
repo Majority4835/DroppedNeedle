@@ -15,10 +15,9 @@
 -->
 <script lang="ts">
 	import { settingsHref } from '$lib/features/settings/state/settingsPages';
-	import { onDestroy } from 'svelte';
-	import { formatDurationSec, isValidMbid } from '$lib/utils/formatting';
+	import { getAllContexts, mount, onDestroy, unmount } from 'svelte';
 	import { part } from '$lib/ui/parts';
-	import { formatLabel } from '$lib/features/player/state/failureNotes';
+	import { formatLabel, unplayableNote } from '$lib/features/player/state/failureNotes';
 	import { playerStore, REPEAT_LABELS } from '$lib/features/player/state/player.svelte';
 	import { deckFocus } from '$lib/features/player/state/deckFocus.svelte';
 	import { eqStore } from '$lib/features/player/state/eq.svelte';
@@ -35,27 +34,20 @@
 	import YouTubeIcon from '$lib/media/icons/YouTubeIcon.svelte';
 	import PlayerDrawer from '$lib/features/player/components/PlayerDrawer.svelte';
 	import AudioQualityBadge from '$lib/features/player/components/AudioQualityBadge.svelte';
-	import AlbumImage from '$lib/media/AlbumImage.svelte';
+	import PlayingCover from '$lib/features/player/components/PlayingCover.svelte';
+	import PlayerSeek from '$lib/features/player/components/PlayerSeek.svelte';
+	import PlayerStation from '$lib/features/player/components/PlayerStation.svelte';
+	import PlayerTransport from '$lib/features/player/components/PlayerTransport.svelte';
+	import PlayerVolume from '$lib/features/player/components/PlayerVolume.svelte';
+	import FloatingPlayer from '$lib/features/player/components/FloatingPlayer.svelte';
+	import { floatingPlayer } from '$lib/features/player/state/floatingPlayer.svelte';
 	import Button from '$lib/ui/Button.svelte';
 	import IconButton from '$lib/ui/IconButton.svelte';
-	import SeekBar from '$lib/ui/SeekBar.svelte';
 	import StatusChip from '$lib/ui/StatusChip.svelte';
 	import Popover from '$lib/ui/Popover.svelte';
 	import RatingStars from '$lib/ui/RatingStars.svelte';
 	import ToggleRow from '$lib/ui/ToggleRow.svelte';
 	import PlayerTrackMarks from '$lib/features/player/components/PlayerTrackMarks.svelte';
-	import Tape from '$lib/ui/Tape.svelte';
-	import {
-		isStationItem,
-		playingStation,
-		steerRadio
-	} from '$lib/features/player/playback/launchRadio';
-	import {
-		createRequestAlbumMutation,
-		createRequestTrackMutation
-	} from '$lib/features/downloads/queries/DownloadMutations.svelte';
-	import { useIntegrationStatus } from '$lib/features/home/queries/home.svelte';
-	import { libraryStore } from '$lib/stores/library';
 	import { skipByRating } from '$lib/features/player/state/skipByRating.svelte';
 	import { withBasePath } from '$lib/utils/basePath';
 	import { servicePath } from '$lib/shell/navItems';
@@ -69,12 +61,6 @@
 		Shuffle,
 		Repeat,
 		Repeat1,
-		SkipBack,
-		CircleAlert,
-		Pause,
-		Play,
-		LoaderCircle,
-		SkipForward,
 		ExternalLink,
 		Check,
 		CircleX,
@@ -83,9 +69,8 @@
 		FileText,
 		ListFilter,
 		Star,
-		Plus,
-		Ban,
-		Download
+		PictureInPicture2,
+		Undo2
 	} from 'lucide-svelte';
 
 	// the cover and the title open the Listening Room while it has a navigation entry
@@ -109,8 +94,10 @@
 	);
 
 	const supportsLyrics = $derived(lyricsQuery.isSuccess && lyricsQuery.data !== null);
+	const floating = $derived(floatingPlayer.isOpen);
+	// While the player floats, the bar stays in the Listening Room too: it is the way back.
 	const barShowing = $derived(
-		playerStore.isPlayerVisible && !!playerStore.nowPlaying && !deckFocus.inView
+		playerStore.isPlayerVisible && !!playerStore.nowPlaying && (!deckFocus.inView || floating)
 	);
 	const shownTab = $derived<PlayerDrawerTab>(
 		playerDrawer.tab === 'lyrics' && !supportsLyrics ? 'queue' : playerDrawer.tab
@@ -129,6 +116,18 @@
 		if (!barShowing && !playerDrawer.roomMounted) playerDrawer.open = false;
 	});
 
+	// The floating window's view shares this player's contexts, so its queries are the app's own.
+	const context = getAllContexts();
+	onDestroy(
+		floatingPlayer.provide((target) => {
+			const shown = mount(FloatingPlayer, { target, context });
+			return () => void unmount(shown);
+		})
+	);
+	$effect(() => {
+		if (floating && !playerStore.isPlayerVisible) floatingPlayer.close();
+	});
+
 	function isOpenOn(tab: PlayerDrawerTab): boolean {
 		return playerDrawer.open && shownTab === tab;
 	}
@@ -141,17 +140,6 @@
 		}
 		playerDrawer.tab = tab;
 		playerDrawer.open = true;
-	}
-
-	function formatTime(seconds: number): string {
-		return formatDurationSec(seconds, '0:00');
-	}
-
-	let seekBar = $state<SeekBar | undefined>(undefined);
-	const shownProgress = $derived(seekBar?.position() ?? playerStore.progress);
-
-	function handleVolume(e: Event): void {
-		playerStore.setVolume(Number((e.target as HTMLInputElement).value));
 	}
 
 	const albumLink = $derived(
@@ -173,138 +161,19 @@
 	const shared = $derived(playerStore.shared);
 	const locked = $derived(shared?.locked ?? null);
 	const queueCount = $derived(shared ? shared.count : playerStore.upcomingQueueLength);
-	// Play tries a shared queue's song again. A queue of one's own that stopped is closed.
-	const closes = $derived(isError && !shared);
 	const serverNote = $derived(playerStore.serverNote);
 	const unplayableReason = $derived(
 		isError && playerStore.currentQueueItem
 			? playerStore.unplayableReasonFor(playerStore.currentQueueItem)
 			: null
 	);
-	const unplayableNote = $derived.by(() => {
-		const format = formatLabel(playerStore.currentQueueItem?.format);
-		switch (unplayableReason) {
-			case 'converting_off':
-				return `This browser can't play ${format}, and transcoding is off.`;
-			case 'cannot_convert':
-				return `This browser can't play ${format}, and this server can't convert it.`;
-			case 'conversion_failed':
-				return "This track couldn't be converted for this browser.";
-			default:
-				return "This track isn't available right now.";
-		}
-	});
+	const note = $derived(unplayableNote(unplayableReason, playerStore.currentQueueItem?.format));
 	// What fits in the seek bar's row on a phone; the full note is its accessible text.
 	const unplayableShort = $derived.by(() => {
 		if (!unplayableReason) return null;
 		if (unplayableReason === 'conversion_failed') return "Couldn't convert it";
 		return `Can't play ${formatLabel(playerStore.currentQueueItem?.format)} here`;
 	});
-
-	// ---------- a station ----------
-
-	// What the bar shows of a station is about the station's own track
-	// playing now, never one queued beside it.
-	const onStation = $derived(playingStation() !== null);
-	const stationItem = $derived.by(() => {
-		const item = onStation ? playerStore.currentQueueItem : null;
-		return item && isStationItem(item) ? item : null;
-	});
-	const reason = $derived(stationItem?.reason ?? null);
-	const bySound = $derived(!!reason?.seed_track_id);
-	const steerable = $derived(stationItem?.sourceType === 'local' && !!stationItem.trackSourceId);
-	// Keep asks for the album of a track the library lacks, or for the song
-	// itself when only its recording is known; with neither there is no Keep.
-	const keepWhat = $derived.by((): { album?: string; recording?: string } | null => {
-		if (!stationItem || stationItem.sourceType === 'local') return null;
-		if (isValidMbid(stationItem.albumId)) return { album: stationItem.albumId };
-		const recording = stationItem.recordingIds?.youtube;
-		return recording && isValidMbid(recording) ? { recording } : null;
-	});
-	const albumRequest = createRequestAlbumMutation();
-	const songRequest = createRequestTrackMutation();
-	// The YouTube video playing now, when this server can save its audio and
-	// the song it is for is known.
-	const integrations = useIntegrationStatus();
-	const playingVideo = $derived.by((): { id: string; recording: string } | null => {
-		const item = playerStore.currentQueueItem;
-		if (!integrations.current.youtube_download || item?.sourceType !== 'youtube') return null;
-		const id = item.trackSourceId ?? '';
-		const recording = item.recordingIds?.youtube;
-		if (!/^[\w-]{11}$/.test(id) || !recording || !isValidMbid(recording)) return null;
-		return { id, recording };
-	});
-	let savedVideos = $state<string[]>([]);
-	const videoSaved = $derived(!!playingVideo && savedVideos.includes(playingVideo.id));
-	// Asking for the song alone would only wait beside the video's download.
-	const showKeep = $derived(!!keepWhat && !(keepWhat.recording && playingVideo));
-
-	function saveVideo(): void {
-		const item = playerStore.currentQueueItem;
-		const video = playingVideo;
-		if (!item || !video || videoSaved) return;
-		savedVideos = [...savedVideos, video.id];
-		songRequest
-			.mutateAsync({
-				recording_mbid: video.recording,
-				artist_name: item.artistName,
-				track_title: item.trackName,
-				album_title: item.albumName || null,
-				artist_mbid: item.artistId ?? null,
-				release_group_mbid: isValidMbid(item.albumId) ? item.albumId : null,
-				youtube_video_id: video.id
-			})
-			.catch(() => (savedVideos = savedVideos.filter((one) => one !== video.id)));
-	}
-	let asked = $state<string[]>([]);
-	const keptId = $derived(keepWhat ? (keepWhat.album ?? keepWhat.recording) : null);
-	const kept = $derived(
-		!!keptId && (asked.includes(keptId) || libraryStore.isRequested(keepWhat?.album))
-	);
-
-	function keep(): void {
-		const item = stationItem;
-		const what = keepWhat;
-		const id = keptId;
-		if (!item || !what || !id || kept) return;
-		// Marked at once; a refused request takes the mark back.
-		asked = [...asked, id];
-		const undo = () => (asked = asked.filter((one) => one !== id));
-		if (what.album) {
-			albumRequest
-				.mutateAsync({
-					release_group_mbid: what.album,
-					artist_name: item.artistName || undefined,
-					album_title: item.albumName,
-					artist_mbid: item.artistId,
-					made_from: 'radio'
-				})
-				.then((answer) => {
-					if (!answer.success) undo();
-				})
-				.catch(undo);
-		} else if (what.recording) {
-			songRequest
-				.mutateAsync({
-					recording_mbid: what.recording,
-					artist_name: item.artistName,
-					track_title: item.trackName,
-					album_title: item.albumName || null,
-					artist_mbid: item.artistId ?? null
-				})
-				.catch(undo);
-		}
-	}
-
-	const playPauseIcon = $derived(
-		closes
-			? CircleAlert
-			: playerStore.isBuffering
-				? LoaderCircle
-				: playerStore.isPlaying
-					? Pause
-					: Play
-	);
 </script>
 
 {#snippet albumName()}
@@ -333,7 +202,11 @@
 
 {#if barShowing && playerStore.nowPlaying}
 	{@const np = playerStore.nowPlaying}
-	<div class="droppedneedle-player-bar dn-player" data-part={part('player-bar')}>
+	<div
+		class="droppedneedle-player-bar dn-player"
+		class:dn-player--floating={floating}
+		data-part={part('player-bar')}
+	>
 		<div class="dn-player__tabs">
 			<!-- Phones have no room in the bar for the tools, so one tab opens the drawer,
 			     whose own tabs hold the queue, the lyrics and the sound settings. -->
@@ -350,6 +223,18 @@
 					<span class="font-mono text-[0.6875rem] font-bold">{shared.count}</span>
 				{/if}
 			</Button>
+			{#if floatingPlayer.isOffered}
+				<Button
+					variant={floating ? 'primary' : 'neutral'}
+					size="xs"
+					icon={floating ? Undo2 : PictureInPicture2}
+					aria-label={floating ? 'Return to main player' : 'Pop out player'}
+					class="dn-player__tab"
+					onclick={() => (floating ? floatingPlayer.close() : void floatingPlayer.open())}
+				>
+					<span class="hidden md:inline">{floating ? 'Return' : 'Pop out'}</span>
+				</Button>
+			{/if}
 			<Button
 				variant="neutral"
 				size="xs"
@@ -365,18 +250,7 @@
 		<div class="dn-player__grid">
 			<div class="dn-player__now" data-part={part('player-bar-now')}>
 				{#snippet cover()}
-					<AlbumImage
-						mbid={!np.coverUrl && np.sourceType !== 'local' && isValidMbid(np.albumId)
-							? np.albumId
-							: ''}
-						customUrl={np.coverUrl ?? null}
-						alt={np.albumName}
-						size="full"
-						requestSize={250}
-						lazy={false}
-						rounded="sm"
-						className="dn-player__cover"
-					/>
+					<PlayingCover class="dn-player__cover" />
 				{/snippet}
 				{#if roomHref}
 					<a href={roomHref} class="dn-player__cover-link" aria-label="Open the Listening Room">
@@ -402,64 +276,7 @@
 								·
 							</span>{/if}{@render artistName()}
 					</p>
-					{#if playingVideo || (stationItem && (bySound || reason || steerable || keepWhat))}
-						<div class="dn-player__station">
-							{#if bySound || reason}
-								<p class="dn-player__station-why">
-									{#if bySound}
-										<Tape look="embossed" size="sm">Found by sound</Tape>
-									{/if}
-									{#if reason}
-										<span class="truncate" title={reason.line}>{reason.line}</span>
-									{/if}
-								</p>
-							{/if}
-							{#if steerable}
-								<Button
-									variant="neutral"
-									size="xs"
-									icon={Plus}
-									class="dn-player__tab"
-									onclick={() => stationItem && void steerRadio('more_like', stationItem)}
-								>
-									More like this
-								</Button>
-								<Button
-									variant="neutral"
-									size="xs"
-									icon={Ban}
-									class="dn-player__tab"
-									onclick={() => stationItem && void steerRadio('not_this', stationItem)}
-								>
-									Not this
-								</Button>
-							{:else if showKeep}
-								<Button
-									variant="primary"
-									size="xs"
-									icon={kept ? Check : Download}
-									disabled={kept}
-									class="dn-player__tab"
-									onclick={keep}
-								>
-									{kept ? 'Requested' : 'Keep'}
-								</Button>
-							{/if}
-							{#if playingVideo}
-								<Button
-									variant="neutral"
-									size="xs"
-									icon={videoSaved ? Check : Download}
-									disabled={videoSaved}
-									class="dn-player__tab"
-									title="Save this video's audio to the library"
-									onclick={saveVideo}
-								>
-									{videoSaved ? 'Song requested' : 'Download song'}
-								</Button>
-							{/if}
-						</div>
-					{/if}
+					<PlayerStation />
 					<div class:dn-player__meta--inline={!isError && !serverNote}>
 						{#if floorStopped}
 							<p
@@ -484,15 +301,12 @@
 							</p>
 						{/if}
 						{#if isError}
-							<p
-								class="dn-player__note line-clamp-2 text-xs font-semibold text-error"
-								title={unplayableNote}
-							>
+							<p class="dn-player__note line-clamp-2 text-xs font-semibold text-error" title={note}>
 								{#if unplayableShort}
 									<span class="sm:hidden" aria-hidden="true">{unplayableShort}</span>
-									<span class="sr-only sm:not-sr-only">{unplayableNote}</span>
+									<span class="sr-only sm:not-sr-only">{note}</span>
 								{:else}
-									{unplayableNote}
+									{note}
 								{/if}
 								{#if unplayableReason === 'converting_off' && authStore.isAdmin}
 									<a
@@ -602,36 +416,7 @@
 						/>
 					{/if}
 					<PlayerTrackMarks stars={false} class="sm:hidden" />
-					<IconButton
-						icon={SkipBack}
-						label="Previous"
-						class="[&_svg]:fill-current"
-						disabled={!playerStore.hasPrevious}
-						{locked}
-						onclick={() => playerStore.previousTrack()}
-					/>
-					<!-- Buffering shows a spinning icon rather than `loading`, which would block a pause. -->
-					<IconButton
-						variant="primary"
-						size="lg"
-						icon={playPauseIcon}
-						label={closes ? 'Close' : playerStore.isPlaying ? 'Pause' : 'Play'}
-						locked={shared?.playLocked}
-						class={closes
-							? ''
-							: playerStore.isBuffering
-								? 'motion-safe:[&_svg]:animate-spin'
-								: '[&_svg]:fill-current'}
-						onclick={() => (closes ? playerStore.stop() : playerStore.togglePlay())}
-					/>
-					<IconButton
-						icon={SkipForward}
-						label="Next"
-						class="[&_svg]:fill-current"
-						disabled={!playerStore.hasNext}
-						{locked}
-						onclick={() => playerStore.nextTrack()}
-					/>
+					{#if !floating}<PlayerTransport />{/if}
 					{#if playerStore.hasQueue && !shared}
 						<IconButton
 							icon={playerStore.repeatMode === 'one' ? Repeat1 : Repeat}
@@ -645,26 +430,12 @@
 					{/if}
 				</div>
 
-				<div
-					class={[
-						'dn-player__seek flex items-center gap-2.5 sm:w-full',
-						(isError || serverNote) && 'max-sm:hidden'
-					]}
-				>
-					<span class="dn-player__time text-right">{formatTime(shownProgress)}</span>
-					<SeekBar
-						bind:this={seekBar}
-						trackKey={playerStore.playId}
-						value={playerStore.progress}
-						duration={playerStore.duration}
-						disabled={!playerStore.isSeekable || !!locked}
-						title={locked}
-						class="min-w-0 flex-1"
-						onseek={(at) => playerStore.seekTo(at)}
+				{#if !floating}
+					<PlayerSeek
+						class={['dn-player__seek sm:w-full', (isError || serverNote) && 'max-sm:hidden']}
 					/>
-					<span class="dn-player__time">{formatTime(playerStore.duration)}</span>
-				</div>
-				{#if !playerStore.isSeekable}
+				{/if}
+				{#if !floating && !playerStore.isSeekable}
 					<p class="hidden text-[0.6875rem] text-muted sm:block">
 						This stream doesn't support seeking.
 					</p>
@@ -720,24 +491,20 @@
 				<span class="dn-player__rule"></span>
 
 				<div class="dn-player__tool-meta">
-					<div class="flex flex-col gap-1">
-						<span class="dn-player__volume-head items-baseline justify-between" aria-hidden="true">
-							<span class="text-xs font-semibold">Volume</span>
-							<span class="dn-player__mono">{playerStore.volume}</span>
-						</span>
-						<input
-							type="range"
-							class="dn-range dn-player__volume-slider"
-							style:--fill="{playerStore.volume}%"
-							min="0"
-							max="100"
-							value={playerStore.volume}
-							oninput={handleVolume}
-							aria-label="Volume"
-						/>
-					</div>
+					{#if !floating}
+						<div class="flex flex-col gap-1">
+							<span
+								class="dn-player__volume-head items-baseline justify-between"
+								aria-hidden="true"
+							>
+								<span class="text-xs font-semibold">Volume</span>
+								<span class="dn-player__mono">{playerStore.volume}</span>
+							</span>
+							<PlayerVolume class="dn-player__volume-slider" />
+						</div>
 
-					<span class="dn-player__rule"></span>
+						<span class="dn-player__rule"></span>
+					{/if}
 
 					{#if np.sourceType === 'youtube'}
 						<span class="dn-player__source text-[var(--color-youtube)]">
@@ -813,6 +580,33 @@
 		box-shadow: 0 -10px 36px -12px rgb(0 0 0 / 0.55);
 	}
 
+	/* While the player floats, the bar is a strip with what is playing and the drawer's
+	   buttons. app.css takes the height it gives up off --ms-player-height. */
+	.dn-player--floating {
+		.dn-player__grid {
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			padding-block: 0;
+		}
+		.dn-player__transport {
+			width: auto;
+		}
+		.dn-player__tools {
+			flex-direction: row;
+			align-items: center;
+		}
+		.dn-player__now :global(.dn-player__cover) {
+			width: 2.5rem;
+			height: 2.5rem;
+		}
+		:is(.dn-player__queue, .dn-player__marks) {
+			display: none;
+		}
+		.dn-player__note {
+			position: static;
+			height: auto;
+		}
+	}
+
 	/* tabs on the bar's top edge, clear of the bar's own grid */
 	.dn-player__tabs {
 		position: absolute;
@@ -820,17 +614,18 @@
 		bottom: 100%;
 		display: flex;
 	}
-	:is(.dn-player__tabs, .dn-player__station) :global(.dn-player__tab) {
+	.dn-player :global(:is(.dn-player__tabs, .dn-player__station) .dn-player__tab) {
 		flex: none;
 		border-bottom-width: 0;
 		border-bottom-right-radius: 0;
 		border-bottom-left-radius: 0;
 	}
-	:is(.dn-player__tabs, .dn-player__station) :global(.dn-player__tab:is(:hover, :focus-visible)) {
+	.dn-player
+		:global(:is(.dn-player__tabs, .dn-player__station) .dn-player__tab:is(:hover, :focus-visible)) {
 		position: relative;
 		z-index: 1;
 	}
-	:is(.dn-player__tabs, .dn-player__station) > :global(* + *) {
+	.dn-player :global(:is(.dn-player__tabs, .dn-player__station) > * + *) {
 		margin-left: -1px;
 	}
 
@@ -909,58 +704,11 @@
 		}
 	}
 
-	/* a station's line and its steering, perched on the bar's top-left edge
-	   mirroring Close player on the top-right so the bar keeps its fixed height */
-	.dn-player__station {
-		position: absolute;
-		bottom: 100%;
-		left: 1rem;
-		display: none;
-		max-width: min(calc(100% - 7rem), 44rem);
-	}
-	@media (width >= 40rem) {
-		.dn-player__station {
-			display: flex;
-		}
-	}
-	@media (width >= 48rem) {
-		.dn-player__station {
-			max-width: min(calc(100% - 11rem), 44rem);
-		}
-	}
-	.dn-player__station-why {
-		display: flex;
-		align-items: center;
-		gap: 0.375rem;
-		min-width: 0;
-		height: var(--ms-player-tabs-height);
-		margin: 0;
-		padding: 0 0.5rem;
-		border: 1px solid var(--dn-edge);
-		border-bottom-width: 0;
-		border-radius: var(--radius-field) var(--radius-field) 0 0;
-		background: var(--color-base-200);
-		font-size: 0.75rem;
-		color: var(--dn-muted);
-	}
-	.dn-player__station-why :global(.dn-tape) {
-		flex: none;
-	}
-
 	.dn-player__transport {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.dn-player__time {
-		width: 2.75rem;
-		flex-shrink: 0;
-		font-family: var(--font-mono);
-		font-size: 0.75rem;
-		font-variant-numeric: tabular-nums;
-		color: var(--dn-muted);
 	}
 
 	.dn-player__tools {
@@ -971,7 +719,7 @@
 		display: none;
 	}
 
-	.dn-player__volume-slider {
+	.dn-player :global(.dn-player__volume-slider) {
 		width: 5rem;
 	}
 
@@ -1039,7 +787,7 @@
 			padding-top: 1.5rem;
 		}
 		/* The bar's top row: the seek bar, or a note in its place when nothing plays to seek in. */
-		.dn-player__seek,
+		.dn-player :global(.dn-player__seek),
 		.dn-player__note {
 			position: absolute;
 			inset: 0 0.75rem auto;
@@ -1072,7 +820,7 @@
 		.dn-player__transport {
 			gap: 0;
 		}
-		.dn-player__seek {
+		.dn-player :global(.dn-player__seek) {
 			margin-bottom: -0.25rem;
 		}
 	}
@@ -1195,7 +943,7 @@
 		.dn-player__volume-head {
 			display: flex;
 		}
-		.dn-player__volume-slider {
+		.dn-player :global(.dn-player__volume-slider) {
 			width: clamp(5.5rem, var(--dn-bar-window) * 0.15 - 6.5rem, 7rem);
 		}
 	}

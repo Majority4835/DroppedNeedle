@@ -1,4 +1,5 @@
 import { deckFocus } from './deckFocus.svelte';
+import { floatingPlayer } from './floatingPlayer.svelte';
 import { playerStore } from './player.svelte';
 
 export type PlayerDrawerTab = 'queue' | 'lyrics' | 'eq';
@@ -22,9 +23,9 @@ export const playerDrawer = $state<{
 
 /**
  * Where the bottom edge of a drawer or of the video goes: clear of the player bar while it shows.
- * The Listening Room hides the bar behind its deck.
+ * The Listening Room hides the bar behind its deck, unless the player floats.
  */
 export const clearOfPlayer = (): string =>
-	playerStore.isPlayerVisible && !deckFocus.inView
+	playerStore.isPlayerVisible && (!deckFocus.inView || floatingPlayer.isOpen)
 		? 'calc(var(--ms-bottom-nav-offset) + var(--ms-player-clearance) + 0.5rem)'
 		: 'calc(var(--ms-bottom-nav-offset) + 0.75rem)';

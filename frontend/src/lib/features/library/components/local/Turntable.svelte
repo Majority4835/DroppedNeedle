@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import '$lib/features/player/components/now-playing.css';
+	import { floatingPlayer } from '$lib/features/player/state/floatingPlayer.svelte';
 	import { playerStore, REPEAT_LABELS } from '$lib/features/player/state/player.svelte';
 	import { eqStore } from '$lib/features/player/state/eq.svelte';
 	import { scrobbleManager } from '$lib/features/player/state/scrobble.svelte';
@@ -301,18 +302,20 @@
 			<!-- the controls -->
 			<div class="dn-deck__controls">
 				<div class="dn-deck__knobs">
-					<Knob
-						label="Volume"
-						value={playerStore.volume}
-						onchange={(v) => playerStore.setVolume(v)}
-						keyStep={5}
-						marks={[
-							{ at: 0, text: '0' },
-							{ at: 50, text: '5' },
-							{ at: 100, text: '10' }
-						]}
-						format={(v) => `${Math.round(v)}%`}
-					/>
+					{#if !floatingPlayer.isOpen}
+						<Knob
+							label="Volume"
+							value={playerStore.volume}
+							onchange={(v) => playerStore.setVolume(v)}
+							keyStep={5}
+							marks={[
+								{ at: 0, text: '0' },
+								{ at: 50, text: '5' },
+								{ at: 100, text: '10' }
+							]}
+							format={(v) => `${Math.round(v)}%`}
+						/>
+					{/if}
 					<div class="dn-deck__tone">
 						<Knob
 							size="sm"
@@ -396,61 +399,63 @@
 								</div>
 								<PlayerTrackMarks alwaysStars />
 							</div>
-							<div class="dn-deck__seek">
-								<span>{fmt(shownProgress)}</span>
-								<SeekBar
-									bind:this={seekBar}
-									trackKey={playerStore.playId}
-									value={playerStore.progress}
-									duration={playerStore.duration}
-									disabled={!playerStore.isSeekable || !!locked}
-									title={locked}
-									class="min-w-0 flex-1"
-									onseek={(at) => playerStore.seekTo(at)}
-								/>
-								<span>{fmt(playerStore.duration)}</span>
-							</div>
+							{#if !floatingPlayer.isOpen}
+								<div class="dn-deck__seek">
+									<span>{fmt(shownProgress)}</span>
+									<SeekBar
+										bind:this={seekBar}
+										trackKey={playerStore.playId}
+										value={playerStore.progress}
+										duration={playerStore.duration}
+										disabled={!playerStore.isSeekable || !!locked}
+										title={locked}
+										class="min-w-0 flex-1"
+										onseek={(at) => playerStore.seekTo(at)}
+									/>
+									<span>{fmt(playerStore.duration)}</span>
+								</div>
 
-							<div class="dn-deck__transport">
-								<IconButton
-									size="sm"
-									icon={ChevronsLeft}
-									label="Previous album"
-									disabled={!playerStore.hasPreviousAlbum}
-									{locked}
-									onclick={() => playerStore.previousAlbum()}
-								/>
-								<IconButton
-									icon={SkipBack}
-									label="Previous"
-									disabled={!playerStore.hasPrevious}
-									{locked}
-									onclick={() => playerStore.previousTrack()}
-								/>
-								<IconButton
-									variant="primary"
-									size="lg"
-									icon={isPlaying ? Pause : Play}
-									label={isPlaying ? 'Pause' : 'Play'}
-									locked={shared?.playLocked}
-									onclick={() => playerStore.togglePlay()}
-								/>
-								<IconButton
-									icon={SkipForward}
-									label="Next"
-									disabled={!playerStore.hasNext}
-									{locked}
-									onclick={() => playerStore.nextTrack()}
-								/>
-								<IconButton
-									size="sm"
-									icon={ChevronsRight}
-									label="Next album"
-									disabled={!playerStore.hasNextAlbum}
-									{locked}
-									onclick={() => playerStore.nextAlbum()}
-								/>
-							</div>
+								<div class="dn-deck__transport">
+									<IconButton
+										size="sm"
+										icon={ChevronsLeft}
+										label="Previous album"
+										disabled={!playerStore.hasPreviousAlbum}
+										{locked}
+										onclick={() => playerStore.previousAlbum()}
+									/>
+									<IconButton
+										icon={SkipBack}
+										label="Previous"
+										disabled={!playerStore.hasPrevious}
+										{locked}
+										onclick={() => playerStore.previousTrack()}
+									/>
+									<IconButton
+										variant="primary"
+										size="lg"
+										icon={isPlaying ? Pause : Play}
+										label={isPlaying ? 'Pause' : 'Play'}
+										locked={shared?.playLocked}
+										onclick={() => playerStore.togglePlay()}
+									/>
+									<IconButton
+										icon={SkipForward}
+										label="Next"
+										disabled={!playerStore.hasNext}
+										{locked}
+										onclick={() => playerStore.nextTrack()}
+									/>
+									<IconButton
+										size="sm"
+										icon={ChevronsRight}
+										label="Next album"
+										disabled={!playerStore.hasNextAlbum}
+										{locked}
+										onclick={() => playerStore.nextAlbum()}
+									/>
+								</div>
+							{/if}
 
 							<div class="dn-deck__utility">
 								{#if !shared}

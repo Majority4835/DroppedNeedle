@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { floatingPlayer } from '$lib/features/player/state/floatingPlayer.svelte';
 import { playerStore } from '$lib/features/player/state/player.svelte';
 import { authStore } from '$lib/stores/authStore.svelte';
 import { fakeApi } from '$lib/test/api';
@@ -46,6 +47,19 @@ describe('the Listening Room deck', () => {
 		const bar = await seekBar();
 		await dragSeekBar(bar, 0.75);
 		await expectSeekNear(150);
+	});
+
+	it('leaves out what the floating player has', async () => {
+		vi.spyOn(floatingPlayer, 'isOpen', 'get').mockReturnValue(true);
+		await renderWithQuery(Turntable, props);
+		await expect.element(page.getByRole('button', { name: 'Shuffle' })).toBeVisible();
+		await expect.element(page.getByRole('slider', { name: 'Bass' })).toBeVisible();
+		for (const name of ['Previous', 'Pause', 'Next', 'Next album']) {
+			await expect.element(page.getByRole('button', { name, exact: true })).not.toBeInTheDocument();
+		}
+		for (const name of ['Seek', 'Volume']) {
+			await expect.element(page.getByRole('slider', { name })).not.toBeInTheDocument();
+		}
 	});
 
 	it('toggles coloured vinyl and stores the choice', async () => {

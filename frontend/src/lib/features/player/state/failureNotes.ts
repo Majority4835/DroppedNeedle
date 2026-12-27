@@ -1,6 +1,7 @@
 /** What the player says about songs it could not play, in a toast. */
 import { goto } from '$app/navigation';
 import { REFUSAL_SAYS, type SaidRefusal } from '$lib/features/player/playback/streamRefusal';
+import type { UnplayableReason } from '$lib/features/player/state/player.svelte';
 import { authStore } from '$lib/stores/authStore.svelte';
 import { toastStore } from '$lib/stores/toast';
 import { withBasePath } from '$lib/utils/basePath';
@@ -17,6 +18,23 @@ export interface Failure {
 /** The format as a person reads it: `ALAC`, or "this format" when nobody named it. */
 export function formatLabel(format: string | undefined): string {
 	return format ? format.toUpperCase() : 'this format';
+}
+
+/** Why the song in the player can't play, as one line. */
+export function unplayableNote(
+	reason: UnplayableReason | null,
+	format: string | undefined
+): string {
+	switch (reason) {
+		case 'converting_off':
+			return `This browser can't play ${formatLabel(format)}, and transcoding is off.`;
+		case 'cannot_convert':
+			return `This browser can't play ${formatLabel(format)}, and this server can't convert it.`;
+		case 'conversion_failed':
+			return "This track couldn't be converted for this browser.";
+		default:
+			return "This track isn't available right now.";
+	}
 }
 
 /** Why a song failed, to go after its name: no conversion for its format, the server's refusal, or neither. */

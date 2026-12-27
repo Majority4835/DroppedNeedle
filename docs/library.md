@@ -230,6 +230,8 @@ The player bar shows the heart and stars of the track playing from 1280 px up, u
 
 On a phone, drag the slider at the top of the player bar to seek.
 
+"Pop out" on the player bar's top edge moves the controls to a small floating window that stays on top of your other apps: the cover, title and artist, Previous, Play, Next, the seek bar and the volume. Make it taller for a large cover. Playback carries on when it opens and closes. While it is open the player bar shrinks to a strip and the Listening Room's deck leaves out the same controls; the queue, lyrics and sound buttons stay. "Return" on the strip, "Return to main player" in the window or closing the window brings the controls back; "Close player" stops playback and closes the window too. "Show DroppedNeedle" in the window brings the app to the front. It needs a browser with Document Picture-in-Picture, such as Chrome or Edge on a computer, and an HTTPS address (or localhost); elsewhere the button does not show. A YouTube video stays in the app.
+
 While Local Files is on and not hidden, the cover and the track title in the player bar open the Listening Room, and playback carries on. A YouTube video stays on screen there, and the Room's Sound button opens the player drawer on its Sound tab clear of the video. A long title is cut short to leave room for the playback controls.
 
 In the player bar and on the deck, the artist and album names link to their pages. An album links when it has a MusicBrainz match, or when it is a local album on a track from your library.

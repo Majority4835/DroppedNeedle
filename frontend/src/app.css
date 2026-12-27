@@ -239,6 +239,16 @@ textarea {
 	width: min(calc(100vw - 1rem), 28rem);
 }
 
+/* The player bar is a strip while its controls are in the floating window. */
+:root:has(.dn-player--floating) {
+	--ms-player-height: 4.25rem;
+}
+@media (min-width: 768px) {
+	:root:has(.dn-player--floating) {
+		--ms-player-height: 5rem;
+	}
+}
+
 .droppedneedle-toast.droppedneedle-toast--player {
 	bottom: calc(var(--ms-bottom-nav-offset) + var(--ms-player-clearance) + 0.5rem);
 }

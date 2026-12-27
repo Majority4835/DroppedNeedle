@@ -1,4 +1,10 @@
 declare global {
+	/** Document Picture-in-Picture, which TypeScript does not describe yet. Not in every browser. */
+	interface Window {
+		documentPictureInPicture?: {
+			requestWindow(size: { width: number; height: number }): Promise<Window>;
+		};
+	}
 	namespace App {
 		interface Error {
 			message: string;

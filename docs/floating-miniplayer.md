@@ -1,6 +1,6 @@
 # Floating miniplayer
 
-Status: proposed feature on `feature/floating-miniplayer`. Not yet implemented.
+Status: implemented (`FloatingPlayer.svelte`, `floatingPlayer.svelte.ts`). How to use it is in [library.md](library.md). Still to check by hand: the installed PWA, Edge, and how the window behaves over other apps.
 
 ## Purpose
 
