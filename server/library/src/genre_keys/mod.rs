@@ -2,7 +2,7 @@
 //! library scanned before a genre's names were joined shows them as one
 //! without a rescan. Tags and files are left alone.
 
-mod sql;
+pub(crate) mod sql;
 
 use droppedneedle_kernel::db::{Db, DbError, Lane};
 use rusqlite::params;
